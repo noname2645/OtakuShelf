@@ -71,7 +71,7 @@ Legend: ✅ automated (Playwright) · 👆 manual (browser)
 | # | What to test | How | Pass = |
 |---|---|---|---|
 | 1 | Colored icons for listed anime | ✅ `npx playwright test home.spec.js` | Naruto=green, One Piece=blue, Bleach=yellow, AoT=none |
-| 2 | Match by AniList id | 👆 open a home/search card for an anime added via the app | Icon colored |
+| 2 | Match by legacy id | 👆 open a home/search card for an anime added via the app | Icon colored |
 | 3 | Match by MAL id | 👆 view an anime imported from MAL (the original bug) | Icon colored |
 | 4 | Match by normalized title | 👆 same as above, title-based match | Icon colored |
 | 5 | Instant toggle | ✅ + 👆 click an inactive status | Icon colors without refresh |

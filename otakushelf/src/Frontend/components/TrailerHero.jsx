@@ -2,14 +2,6 @@ import React, { useState, useEffect, useRef, memo } from 'react';
 import axios from 'axios';
 import { motion } from "framer-motion";
 import { useAnimePreferences } from './useAnimePreferences';
-import {
-    buildHeroAnnouncements,
-    fetchHeroEraData,
-    readCache,
-    writeCache,
-    HERO_ERA_CACHE_KEY,
-    HERO_ERA_CACHE_TTL,
-} from '../lib/anilistClient.js';
 import '../Stylesheets/TrailerHero.css';
 
 // API base URL
@@ -355,11 +347,10 @@ const TrailerHero = ({ onOpenModal }) => {
         };
     };
 
-    // Fetch announcements — cache-first, then the API worker (fast path), then
-    // a direct AniList call from the browser. The worker's egress IP is blocked
-    // by AniList in production, so the direct browser call is what actually
-    // loads the hero on animeregistry.com / animeregistry.pages.dev. Retries
-    // are bounded so the skeleton can never shimmer forever.
+    // Fetch announcements — cache-first, then the API worker. All data flows
+    // through the backend (MAL requires the Client ID server-side, and YouTube
+    // trailer ids are resolved there too), so there is no direct browser call.
+    // Retries are bounded so the skeleton can never shimmer forever.
     useEffect(() => {
         const CACHE_KEY = 'hero_announcements';
         const CACHE_TTL = 10 * 60 * 1000; // 10 min — picks are randomized, refresh often
@@ -375,12 +366,6 @@ const TrailerHero = ({ onOpenModal }) => {
             return true;
         };
 
-        const buildFromEraData = (eraData) => {
-            const interleaved = buildHeroAnnouncements(eraData);
-            if (interleaved.length === 0) return false;
-            return persist(interleaved.map(normalizeHeroAnime));
-        };
-
         const fetchAnnouncements = async (attempt) => {
             // Fresh cache → skip the network entirely.
             const cacheTime = parseInt(localStorage.getItem(`${CACHE_KEY}_time`) || '0', 10);
@@ -389,33 +374,16 @@ const TrailerHero = ({ onOpenModal }) => {
                 return;
             }
 
-            // Fast path: API worker (localhost / warmed KV cache). Short timeout.
+            // API worker (MAL + YouTube-backed). Short timeout.
+            let gotData = false;
             try {
-                const response = await axios.get(`${API}/api/anilist/hero-trailers`, { timeout: 6000, signal: controller.signal });
+                const response = await axios.get(`${API}/api/anime/hero-trailers`, { timeout: 6000, signal: controller.signal });
                 const data = response.data?.data;
                 if (Array.isArray(data) && data.length > 0) {
-                    if (persist(data.map(normalizeHeroAnime))) {
-                        setIsFetchingData(false);
-                        return;
-                    }
+                    gotData = persist(data.map(normalizeHeroAnime));
                 }
             } catch (err) {
                 if (err.name !== 'CanceledError') console.error("Hero worker fetch:", err.message);
-            }
-
-            // Direct AniList from the browser. Era data is cached in
-            // localStorage for 6h so repeat visits never re-query AniList.
-            let gotData = false;
-            try {
-                const cachedEra = readCache(HERO_ERA_CACHE_KEY, { maxAgeMs: HERO_ERA_CACHE_TTL });
-                let eraData = cachedEra;
-                if (!eraData) {
-                    eraData = await fetchHeroEraData({ timeout: 12000, signal: controller.signal });
-                    if (Object.keys(eraData).length > 0) writeCache(HERO_ERA_CACHE_KEY, eraData);
-                }
-                gotData = buildFromEraData(eraData);
-            } catch (err) {
-                if (err.name !== 'CanceledError') console.error("Hero AniList fetch failed:", err.message);
             }
 
             // Bounded retry: one more attempt shortly after, then stop.

@@ -84,7 +84,7 @@ Estimate: avg 24 min/episode → 1 episode ≈ 0.4 hours.
 
 ## Genre Explorer (19)
 
-One badge per AniList genre — watch at least 1 anime in the genre.
+One badge per MAL genre — watch at least 1 anime in the genre.
 
 | Icon | Badge | Rarity | Requirement |
 | ---- | ----- | ------ | ----------- |

@@ -49,7 +49,8 @@ const Terms = () => (
 
     <h2>5. Third-Party Content</h2>
     <p>
-      The Service displays anime metadata from AniList and trailers from YouTube. This content is
+      The Service displays anime metadata sourced from the official MyAnimeList API and trailers
+      from YouTube. This content is
       owned by its respective owners and is provided for informational purposes. We do not claim
       ownership of any anime titles, images or videos shown on the Service.
     </p>

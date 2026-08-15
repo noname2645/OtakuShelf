@@ -69,8 +69,8 @@ const PrivacyPolicy = () => (
         <strong>Brevo</strong> — used to deliver transactional emails such as verification codes.
       </li>
       <li>
-        <strong>AniList</strong> — provides anime metadata (titles, images, episodes and scores)
-        shown in the catalog.
+        <strong>MyAnimeList</strong> — provides anime metadata (titles, images, episodes and scores)
+        shown in the catalog through its official API.
       </li>
       <li>
         <strong>YouTube</strong> — embeds trailers for featured anime.

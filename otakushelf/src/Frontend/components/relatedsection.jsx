@@ -101,24 +101,7 @@ const RelatedSection = ({ animeId, animeMalId, onSelect }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const createJikanAxios = () => {
-    return axios.create({
-      withCredentials: false,
-      headers: {
-        'Authorization': undefined
-      }
-    });
-  };
-
-  const createAniListAxios = () => {
-    return axios.create({
-      baseURL: 'https://graphql.anilist.co',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      }
-    });
-  };
+  const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
   const isValidId = (id) => {
     return id && !isNaN(parseInt(id));
@@ -134,114 +117,9 @@ const RelatedSection = ({ animeId, animeMalId, onSelect }) => {
       normalizedType?.includes("PREQUEL");
   };
 
-  const fetchFromAniList = useCallback(async (id, signal) => {
-    try {
-      const query = `
-            query ($id: Int) {
-                Media(id: $id, type: ANIME) {
-                    id
-                    title {
-                        romaji
-                        english
-                        native
-                    }
-                    relations {
-                        edges {
-                            relationType
-                            node {
-                                id
-                                idMal
-                                title {
-                                    romaji
-                                    english
-                                    native
-                                }
-                                type
-                                coverImage {
-                                    large
-                                    medium
-                                    extraLarge
-                                }
-                                bannerImage
-                                status
-                                description
-                                episodes
-                                averageScore
-                                format
-                                genres
-                                studios {
-                                    edges {
-                                        node {
-                                            name
-                                        }
-                                    }
-                                }
-                                startDate {
-                                    year
-                                    month
-                                    day
-                                }
-                                endDate {
-                                    year
-                                    month
-                                    day
-                                }
-                                season
-                                seasonYear
-                                popularity
-                                isAdult
-                                trailer {
-                                    id
-                                    site
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        `;
-
-      const aniId = parseInt(id);
-      if (isNaN(aniId)) return [];
-
-      const aniListAxios = createAniListAxios();
-      const res = await aniListAxios.post("/", {
-        query,
-        variables: { id: aniId },
-      }, { signal });
-
-      const media = res.data.data?.Media;
-      if (!media) return [];
-
-      const edges = media.relations?.edges || [];
-      return edges.filter(e => !e.node?.isAdult);
-    } catch (error) {
-      return [];
-    }
-  }, []);
-
-  const fetchFromJikan = useCallback(async (malId, signal) => {
-    try {
-      const jikanAxios = createJikanAxios();
-      const res = await jikanAxios.get(`https://api.jikan.moe/v4/anime/${malId}/relations`, { signal });
-      return res.data.data || [];
-    } catch (error) {
-      throw error;
-    }
-  }, []);
-
-  const fetchJikanAnimeDetails = useCallback(async (malId, signal) => {
-    try {
-      const jikanAxios = createJikanAxios();
-      const res = await jikanAxios.get(`https://api.jikan.moe/v4/anime/${malId}`, { signal });
-      return res.data.data;
-    } catch (error) {
-      return null;
-    }
-  }, []);
-
-  const normalizeAniListNode = (edge) => {
+  const normalizeNode = (edge) => {
     const node = edge.node;
+    if (!node) return null;
     const getTitleString = () => {
       if (!node.title) return "Untitled";
       if (typeof node.title === 'string') return node.title;
@@ -253,8 +131,8 @@ const RelatedSection = ({ animeId, animeMalId, onSelect }) => {
       idMal: node.idMal,
       title: getTitleString(),
       coverImage: {
-        extraLarge: node.coverImage?.extraLarge,
-        large: node.coverImage?.large,
+        extraLarge: node.coverImage?.extraLarge || node.coverImage?.large,
+        large: node.coverImage?.large || node.coverImage?.medium,
         medium: node.coverImage?.medium,
       },
       bannerImage: node.bannerImage,
@@ -266,39 +144,12 @@ const RelatedSection = ({ animeId, animeMalId, onSelect }) => {
       genres: node.genres || [],
       trailer: node.trailer,
       startDate: node.startDate,
-      year: node.startDate?.year,
+      year: node.startDate?.year || node.seasonYear,
       relationType: edge.relationType,
-      source: "anilist",
+      source: "mal",
       _originalData: node
     };
   };
-
-  const normalizeJikanEntry = useCallback(async (entry, relationName, signal) => {
-    const details = await fetchJikanAnimeDetails(entry.mal_id, signal);
-    if (!details) return null;
-
-    return {
-      id: details.mal_id,
-      idMal: details.mal_id,
-      title: details.title_english || details.title || "Untitled",
-      coverImage: {
-        extraLarge: details.images?.jpg?.large_image_url,
-        large: details.images?.jpg?.large_image_url,
-        medium: details.images?.jpg?.image_url
-      },
-      status: details.status,
-      description: details.synopsis,
-      episodes: details.episodes,
-      averageScore: details.score ? Math.round(details.score * 10) : null,
-      format: details.type,
-      genres: details.genres?.map(g => g.name) || [],
-      trailer: details.trailer ? { id: details.trailer.youtube_id, site: "youtube" } : null,
-      year: details.year,
-      relationType: relationName.toUpperCase().replace(/ /g, "_"),
-      source: "jikan",
-      _originalData: details
-    };
-  }, [fetchJikanAnimeDetails]);
 
   useEffect(() => {
     if (!isValidId(animeId) && !isValidId(animeMalId)) {
@@ -315,35 +166,16 @@ const RelatedSection = ({ animeId, animeMalId, onSelect }) => {
       setLoading(true);
 
       try {
-        let normalized = [];
-        let fetchedFromAniList = false;
+        // The backend resolves related anime from the official MAL API.
+        const id = isValidId(animeId) ? animeId : animeMalId;
+        const res = await axios.post(`${API}/api/anime/related`, { id }, { signal: controller.signal });
+        const edges = res.data?.data || [];
+        const normalized = edges
+          .filter(edge => isSequelOrPrequel(edge.relationType))
+          .map(normalizeNode)
+          .filter(Boolean);
 
-        if (isValidId(animeId)) {
-          const edges = await fetchFromAniList(animeId, controller.signal);
-          const animeRelations = edges.filter(edge => edge.node.type === "ANIME");
-          const sequelPrequelRelations = animeRelations.filter(edge => isSequelOrPrequel(edge.relationType));
-          normalized = sequelPrequelRelations.map(normalizeAniListNode);
-          fetchedFromAniList = normalized.length > 0;
-        }
-
-        if ((!fetchedFromAniList || normalized.length === 0) && isValidId(animeMalId)) {
-          try {
-              const data = await fetchFromJikan(animeMalId, controller.signal);
-              for (const rel of data) {
-                const relationName = rel.relation || "RELATED";
-                if (isSequelOrPrequel(relationName)) {
-                  for (const entry of rel.entry) {
-                    if (entry?.mal_id) {
-                      const normalizedEntry = await normalizeJikanEntry(entry, relationName, controller.signal);
-                      if (normalizedEntry && isMounted) normalized.push(normalizedEntry);
-                    }
-                  }
-                }
-              }
-          } catch (e) {}
-        }
-
-        if (isMounted) setRelated(normalized.filter(Boolean));
+        if (isMounted) setRelated(normalized);
       } catch (err) {
         if (isMounted && !axios.isCancel(err)) {
           setError(err.message || "Failed to fetch related anime");
@@ -355,7 +187,7 @@ const RelatedSection = ({ animeId, animeMalId, onSelect }) => {
 
     fetchData();
     return () => { isMounted = false; controller.abort(); };
-  }, [animeId, animeMalId, fetchFromAniList, fetchFromJikan, normalizeJikanEntry]);
+  }, [animeId, animeMalId]);
 
   const renderSkeletonCards = (count = 3) => (
     <div className="related-grid">

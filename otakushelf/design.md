@@ -39,7 +39,7 @@
 - "Check for New Badges" CTA that evaluates all badge criteria
 - Recently watched anime horizontal scroll with featured card and filmstrip grid
 - Favorites gallery in masonry grid
-- Interactive recharts donut pie chart (19 AniList genres) with proportional pills, scrollable legend, and ticker stats
+- Interactive recharts donut pie chart (MAL genres) with proportional pills, scrollable legend, and ticker stats
 
 **Data Sources:**
 - `GET /api/profile/:userId` — profile, stats, badges, recently watched, favorites, genres

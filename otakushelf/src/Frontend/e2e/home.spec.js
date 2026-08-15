@@ -93,7 +93,7 @@ test.describe('Global list-status memory', () => {
   });
 
   test('matches a list entry that only has a MAL id (MAL import)', async ({ page }) => {
-    // Backend list entries imported from MAL carry the MAL id, not the AniList id
+    // Backend list entries imported from MAL carry the MAL id
     const list = {
       watching: [{ title: 'Attack on Titan', malId: '104' }],
       completed: [], planned: [], dropped: [], favorites: [],

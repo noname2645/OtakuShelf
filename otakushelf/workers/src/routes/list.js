@@ -4,6 +4,7 @@ import { createDb } from '../db/client.js'
 import { createAnimeListDb } from '../db/animeList.js'
 import { success, error } from '../utils/response.js'
 import evaluateBadges from '../services/badgeEngine.js'
+import { getAnime } from '../utils/malClient.js'
 
 const router = new Hono()
 
@@ -163,7 +164,7 @@ router.delete('/:userId/:animeId', authenticateToken, authorizeUser, async (c) =
     const idx = arr.findIndex(a => a.animeId === animeId)
     if (idx >= 0) {
       arr.splice(idx, 1)
-      await db.updateById('animerists', list._id, { $set: { [cat]: arr } })
+      await db.updateById('animerists', list._id, { $set: { [cat]: arr } }, list)
   setImmediate(async () => {
     try {
       const result = await evaluateBadges(userId, c.env)
@@ -249,16 +250,11 @@ router.post('/:userId/backfill-genres', authenticateToken, authorizeUser, async 
       const entry = entries[i]
       if (!entry.genres || entry.genres.length === 0) {
         try {
-          const res = await fetch('https://graphql.anilist.co', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              query: `query ($id: Int) { Media(id: $id) { genres } }`,
-              variables: { id: parseInt(entry.animeId) },
-            }),
-          })
-          const data = await res.json()
-          const genres = data?.data?.Media?.genres || []
+          // Backfill genres from the official MAL API using the stored MAL id.
+          const malId = parseInt(entry.malId || entry.animeId, 10)
+          if (isNaN(malId)) continue
+          const anime = await getAnime(c.env, malId)
+          const genres = anime?.genres || []
           if (genres.length > 0) {
             await db.updateOne(
               'animerists',
@@ -409,59 +405,57 @@ router.post('/import/mal', authenticateToken, async (c) => {
           .filter(Boolean)
 
         const metadataMap = new Map()
-        const BATCH = 50
-        for (let i = 0; i < malIds.length; i += BATCH) {
-          const batchIds = malIds.slice(i, i + BATCH)
-          await sendProgress(env, userId, 0, malAnimeList.length, `Fetching cover images: batch ${Math.floor(i / BATCH) + 1}...`)
-          await new Promise(r => setTimeout(r, 150))
-
+        // MAL's rate limit is 60 requests/minute per client. There is no batch
+        // endpoint, so each id must be fetched individually. Fetch sequentially
+        // and pace actual API calls to ~1/second (well under the limit) while
+        // letting KV cache hits resolve instantly. Repeat imports are instant
+        // because every successful fetch is cached for 30 days.
+        let lastMALFetch = 0
+        const pacedGet = async (malId) => {
+          const cacheKey = `mal-meta:${malId}`
+          let meta = await env.CACHE?.get(cacheKey, 'json')
+          if (meta) return meta
+          const now = Date.now()
+          const wait = Math.max(0, 1000 - (now - lastMALFetch))
+          if (wait > 0) await new Promise(r => setTimeout(r, wait))
+          lastMALFetch = Date.now()
+          const anime = await getAnime(env, malId)
+          meta = anime ? {
+            title: anime.title?.english || anime.title?.romaji || anime.title?.native || null,
+            image: anime.coverImage?.large || anime.coverImage?.medium || null,
+            genres: anime.genres || [],
+          } : null
+          if (meta) {
+            await env.CACHE?.put(cacheKey, JSON.stringify(meta), { expirationTtl: 86400 * 30 })
+          }
+          return meta
+        }
+        for (let i = 0; i < malIds.length; i++) {
+          const malId = malIds[i]
+          if (i % 25 === 0) {
+            await sendProgress(env, userId, i, malAnimeList.length, `Fetching cover images: ${Math.min(i, malIds.length)}/${malIds.length}...`)
+          }
           try {
-            const res = await fetch('https://graphql.anilist.co', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                query: `query ($idMals: [Int]) { Page(page: 1, perPage: 50) { media(idMal_in: $idMals, type: ANIME) { idMal title { english romaji native } coverImage { extraLarge large medium } genres } } }`,
-                variables: { idMals: batchIds },
-              }),
-              signal: AbortSignal.timeout(12000),
-            })
-            const data = await res.json()
-            const mediaList = data?.data?.Page?.media || []
-            for (const media of mediaList) {
-              if (media?.idMal) {
-                metadataMap.set(media.idMal.toString(), {
-                  title: media.title?.english || media.title?.romaji || media.title?.native,
-                  image: media.coverImage?.extraLarge || media.coverImage?.large || media.coverImage?.medium,
-                  genres: media.genres || [],
-                })
-              }
-            }
+            const meta = await pacedGet(malId)
+            if (meta) metadataMap.set(malId.toString(), meta)
           } catch (err) {
-            console.error(`AniList batch failed at ${i}:`, err.message)
-            if (err.message?.includes('429')) {
-              await new Promise(r => setTimeout(r, 6000))
-              i -= BATCH
-            }
+            console.error(`MAL fetch failed for ${malId}:`, err.message)
           }
         }
 
-        let lastJikan = 0
+        let lastMAL = 0
         async function fetchFallback(malId, fallbackTitle) {
           if (!malId) return { image: null, genres: [], title: null }
+          // Pace at ~1/sec to stay within MAL's 60 requests/minute limit.
           const now = Date.now()
-          if (now - lastJikan < 1500) await new Promise(r => setTimeout(r, 1500 - (now - lastJikan)))
-          lastJikan = Date.now()
+          if (now - lastMAL < 1000) await new Promise(r => setTimeout(r, 1000 - (now - lastMAL)))
+          lastMAL = Date.now()
           try {
-            const res = await fetch(`https://api.jikan.moe/v4/anime/${malId}`, {
-              headers: { 'User-Agent': 'AnimeRegistry/3.0' },
-              signal: AbortSignal.timeout(8000),
-            })
-            const data = await res.json()
-            const jikan = data?.data
-            const img = jikan?.images?.jpg?.large_image_url || jikan?.images?.jpg?.image_url
-            const genres = jikan?.genres?.map(g => g.name) || []
-            const jikanTitle = jikan?.title_english || jikan?.title || null
-            if (img) return { image: img, genres, title: jikanTitle }
+            const anime = await getAnime(env, malId)
+            const img = anime?.coverImage?.large || anime?.coverImage?.medium || null
+            const genres = anime?.genres || []
+            const malTitle = anime?.title?.english || anime?.title?.romaji || null
+            if (img) return { image: img, genres, title: malTitle }
           } catch {}
           return { image: `https://placehold.co/300x400/667eea/ffffff?text=${encodeURIComponent(fallbackTitle || 'Anime')}`, genres: [], title: null }
         }

@@ -3,28 +3,13 @@ import { createDb } from '../db/client.js'
 import { createUserDb } from '../db/user.js'
 import { createAnimeListDb } from '../db/animeList.js'
 import { success, error } from '../utils/response.js'
+import { searchAnime, getAnime, getRanking, getSeasonal, filterAdult } from '../utils/malClient.js'
 
 const router = new Hono()
 
-const ANILIST_URL = 'https://graphql.anilist.co'
 const MISTRAL_URL = 'https://api.mistral.ai/v1/chat/completions'
 
 const MAX_CONTEXT_MESSAGES = 10
-
-async function fetchAniList(query, variables = {}) {
-  const res = await fetch(ANILIST_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'User-Agent': 'AnimeRegistry/2.0 (https://animeregistry.com)',
-    },
-    body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!res.ok) throw new Error(`AniList error ${res.status}`)
-  return (await res.json()).data
-}
 
 async function fetchWithRetry(url, options, retries = 2) {
   for (let i = retries; i >= 0; i--) {
@@ -39,80 +24,41 @@ async function fetchWithRetry(url, options, retries = 2) {
   }
 }
 
-async function fetchAnimeContext(search) {
-  const query = `
-    query ($search: String) {
-      Media(search: $search, type: ANIME, isAdult: false) {
-        id title { romaji english native } description genres averageScore popularity episodes status format
-        coverImage { extraLarge large medium } bannerImage
-        season seasonYear startDate { year month day } endDate { year month day }
-        studios { nodes { name } }
-        characters(sort: RELEVANCE, perPage: 5) { nodes { name { full } description } }
-        recommendations(perPage: 5) {
-          nodes { mediaRecommendation { id title { english romaji } coverImage { large } description genres averageScore format status episodes } }
-        }
-      }
-    }`
+async function fetchAnimeContext(search, env) {
   try {
-    const data = await fetchAniList(query, { search })
-    return data?.Media || null
+    const { items } = await searchAnime(env, { q: search, limit: 1 })
+    return items[0] || null
   } catch {
     return null
   }
 }
 
-async function fetchTrendingAnime() {
-  const query = `
-    query {
-      Page(page: 1, perPage: 8) {
-        media(sort: TRENDING_DESC, type: ANIME, isAdult: false) {
-          id title { romaji english } genres averageScore format status episodes
-          coverImage { large } description
-        }
-      }
-    }`
+async function fetchTrendingAnime(env) {
   try {
-    const data = await fetchAniList(query)
-    return data?.Page?.media || []
+    const { items } = await getRanking(env, { rankingType: 'bypopularity', limit: 8 })
+    return filterAdult(items)
   } catch {
     return []
   }
 }
 
-async function fetchSeasonalAnime() {
+async function fetchSeasonalAnime(env) {
   const now = new Date()
-  const season = now.getMonth() < 3 ? 'WINTER' : now.getMonth() < 6 ? 'SPRING' : now.getMonth() < 9 ? 'SUMMER' : 'FALL'
+  const month = now.getMonth()
+  const season = month < 3 ? 'winter' : month < 6 ? 'spring' : month < 9 ? 'summer' : 'fall'
   const year = now.getFullYear()
-  const query = `
-    query ($season: MediaSeason, $seasonYear: Int) {
-      Page(page: 1, perPage: 8) {
-        media(season: $season, seasonYear: $seasonYear, type: ANIME, isAdult: false, sort: POPULARITY_DESC) {
-          id title { romaji english } genres averageScore format status episodes
-          coverImage { large } description
-        }
-      }
-    }`
   try {
-    const data = await fetchAniList(query, { season, seasonYear: year })
-    return data?.Page?.media || []
+    const { items } = await getSeasonal(env, { year, season, limit: 8 })
+    return filterAdult(items)
   } catch {
     return []
   }
 }
 
-async function fetchAnimeByGenre(genre) {
-  const query = `
-    query ($genre: String) {
-      Page(page: 1, perPage: 6) {
-        media(genre: $genre, type: ANIME, isAdult: false, sort: SCORE_DESC) {
-          id title { romaji english } genres averageScore format status episodes
-          coverImage { large } description
-        }
-      }
-    }`
+async function fetchAnimeByGenre(genre, env) {
   try {
-    const data = await fetchAniList(query, { genre })
-    return data?.Page?.media || []
+    const { items } = await getRanking(env, { rankingType: 'bypopularity', limit: 50 })
+    return filterAdult(items).filter(a => a.genres?.some(g => g.toLowerCase() === genre.toLowerCase())).slice(0, 6)
   } catch {
     return []
   }
@@ -282,7 +228,7 @@ PERSONALITY:
 - Never start with recommendations unprompted. Let the user lead the conversation toward their interests.
 - Only bring up the user's watch history, stats, or list when they ask for personalized help or mention their list.
 - When you DO recommend anime, bold the title like **Fullmetal Alchemist: Brotherhood** so the frontend can surface cards.
-- If the user mentions a show, use the provided AniList data as facts — don't make things up about it.
+- If the user mentions a show, use the provided MAL data as facts — don't make things up about it.
 - Don't force questions at the end. A natural conversation doesn't need a question every turn.
 - Be inclusive — all tastes are valid. No elitism.
 - STRICT RULE: Never recommend, discuss, or mention hentai, ecchi, or adult-only (R18+) anime. If the user asks about adult content, politely decline and redirect to general anime discussion.
@@ -346,9 +292,9 @@ Name: ${profile.name}
     prompt += `
 ANIME THEY'RE ASKING ABOUT: "${animeData.title?.english || animeData.title?.romaji || 'Unknown'}"
 Genres: ${animeData.genres?.join(', ') || 'N/A'} | Score: ${animeData.averageScore}/100 | Format: ${animeData.format || 'N/A'} | Status: ${animeData.status || 'N/A'} | Episodes: ${animeData.episodes || 'N/A'}
-Studio: ${animeData.studios?.nodes?.map(s => s.name).join(', ') || 'N/A'}
+Studio: ${(Array.isArray(animeData.studios) ? animeData.studios : animeData.studios?.nodes?.map(s => s.name) || []).slice(0, 2).join(', ') || 'N/A'}
 Synopsis: ${animeData.description ? animeData.description.replace(/<[^>]*>/g, '').slice(0, 400) : 'N/A'}
-Similar titles: ${animeData.recommendations?.nodes?.slice(0, 3).map(r => r.mediaRecommendation.title.english || r.mediaRecommendation.title.romaji).join(', ') || 'None provided'}
+Similar titles: ${animeData.recommendations?.slice?.(0, 3).map(r => r.node?.title?.english || r.node?.title?.romaji || r.mediaRecommendation?.title?.english || r.mediaRecommendation?.title?.romaji).filter(Boolean).join(', ') || 'None provided'}
 `
   }
 
@@ -405,7 +351,7 @@ function isAdultByGenres(genres) {
   return Array.isArray(genres) && genres.some(g => HENTAI_KEYWORDS.includes(g.toLowerCase()))
 }
 
-async function getRecommendations(text) {
+async function getRecommendations(text, env) {
   const pattern = /\*\*([^*]+)\*\*/g
   const matches = Array.from(text.matchAll(pattern)).map(m => m[1].trim())
   const unique = [...new Set(matches)].slice(0, 4)
@@ -413,7 +359,7 @@ async function getRecommendations(text) {
   const recs = []
   for (const title of unique) {
     if (HENTAI_KEYWORDS.some(k => title.toLowerCase().includes(k))) continue
-    const data = await fetchAnimeContext(title)
+    const data = await fetchAnimeContext(title, env)
     if (data && !isAdultByGenres(data.genres)) {
       recs.push({
         id: data.id,
@@ -457,7 +403,7 @@ router.post('/chat', async (c) => {
     const userData = await getUserContext(userId, users, lists)
 
     const mention = COMMON_TITLES.find(t => message.toLowerCase().includes(t))
-    const animeData = mention ? await fetchAnimeContext(mention) : null
+    const animeData = mention ? await fetchAnimeContext(mention, env) : null
 
     const isAskingRecommendations = /(?:recommend|suggest|what should i watch|what to watch|anything good|show me|looking for|give me|need something)/i.test(message) &&
                                      !mention
@@ -469,7 +415,7 @@ router.post('/chat', async (c) => {
       if (genreMatch) {
         const possibleGenre = genreMatch[1].trim()
         if (possibleGenre.length > 2 && possibleGenre.length < 25) {
-          genreRecs = await fetchAnimeByGenre(possibleGenre)
+          genreRecs = await fetchAnimeByGenre(possibleGenre, env)
         }
       }
     }
@@ -492,7 +438,7 @@ router.post('/chat', async (c) => {
     }
 
     const [trendingAnime, seasonalAnime] = isAskingRecommendations || !animeData
-      ? await Promise.all([fetchTrendingAnime(), fetchSeasonalAnime()])
+      ? await Promise.all([fetchTrendingAnime(env), fetchSeasonalAnime(env)])
       : [[], []]
 
     const systemPrompt = buildSystemPrompt(userData, animeData, trendingAnime, seasonalAnime)
@@ -502,7 +448,7 @@ router.post('/chat', async (c) => {
       extractAndSaveMemory(userId, users, message, reply)
     }
 
-    const anime = (await getRecommendations(reply)).filter(a => !isAdultByGenres(a.genres))
+    const anime = (await getRecommendations(reply, env)).filter(a => !isAdultByGenres(a.genres))
 
     // Merge genre recs (avoiding duplicates, filter adult)
     if (genreRecs.length > 0) {
@@ -539,7 +485,7 @@ router.post('/chat', async (c) => {
 router.post('/anime-chat', async (c) => {
   try {
     const { query, anime } = await c.req.json()
-    const animeData = anime ? await fetchAnimeContext(anime) : null
+    const animeData = anime ? await fetchAnimeContext(anime, c.env) : null
     const sysPrompt = buildSystemPrompt(null, animeData, [], [])
     const reply = await askMistral(sysPrompt, [], query, c.env)
     return success(c, 'Success', { answer: reply })

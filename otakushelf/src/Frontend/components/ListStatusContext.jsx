@@ -23,7 +23,7 @@ const normalizeTitle = (title) =>
     .toLowerCase()
     .replace(/\s+/g, ' ');
 
-// Extract a plain string title from an anime object (AniList shape or plain string)
+// Extract a plain string title from an anime object (normalized shape or plain string)
 const getTitle = (anime) => {
   if (!anime) return '';
   if (typeof anime.title === 'string') return anime.title;

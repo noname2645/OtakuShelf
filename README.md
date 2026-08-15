@@ -19,9 +19,9 @@
 ## 📌 Quick Overview
 
 - Full-stack MERN application with JWT + Google OAuth authentication and protected REST API routes
-- AI chat assistant (OtakuAI) built on Mistral with Retrieval-Augmented Generation (RAG) using live AniList data
+- AI chat assistant (OtakuAI) built on Mistral with Retrieval-Augmented Generation (RAG) using live MyAnimeList data
 - MyAnimeList XML import with real-time WebSocket progress streaming and dual image source fallback
-- Anime discovery via AniList's GraphQL API — six curated sections, advanced filtering, and a full-screen YouTube trailer hero
+- Anime discovery via the official MyAnimeList API — six curated sections, advanced filtering, and a full-screen YouTube trailer hero
 - User profile system with genre analytics (interactive donut chart), episode tracking, star ratings, and badges
 
 ---
@@ -57,9 +57,9 @@ Anime Registry was also a deliberate attempt to learn full-stack development end
 - Stale-while-revalidate caching: instant render from `localStorage`, silent background refresh every 30 minutes
 
 ### 🤖 AI Companion — OtakuAI
-- RAG pipeline: user queries are enriched with live AniList data before being passed to Mistral
+- RAG pipeline: user queries are enriched with live MyAnimeList data before being passed to Mistral
 - Conversation history (last 10 messages) maintained across turns for coherent dialogue
-- AI-mentioned anime are verified against AniList and rendered as interactive recommendation cards
+- AI-mentioned anime are verified against MyAnimeList and rendered as interactive recommendation cards
 - Typewriter streaming effect for a natural, chat-like feel
 
 ### 📋 List Management
@@ -71,7 +71,7 @@ Anime Registry was also a deliberate attempt to learn full-stack development end
 ### 📥 MAL Import
 - Upload a MyAnimeList XML export — all five statuses mapped automatically
 - Real-time import progress streamed over WebSocket
-- Cover images sourced from Jikan API, with AniList GraphQL as fallback
+- Cover images sourced from the official MyAnimeList API
 - Supports merge mode (add new entries) and replace mode (clean slate)
 
 ### 🔐 Auth & Security
@@ -82,9 +82,9 @@ Anime Registry was also a deliberate attempt to learn full-stack development end
 
 ### 👤 Profile
 - Avatar and cover image upload with MIME type validation and file size limits
-- Interactive genre breakdown donut chart (Recharts) spanning all 19 AniList genres
+- Interactive genre breakdown donut chart (Recharts) spanning all MAL genres
 - Computed stats: episodes watched, hours, mean score, favorites, and watch counts per category
-- One-click genre backfill — fetches missing genre metadata from AniList for imported anime
+- One-click genre backfill — fetches missing genre metadata from MyAnimeList for imported anime
 
 ---
 
@@ -98,7 +98,7 @@ otakushelf/src/
 │   ├── aiChat.js               # Mistral AI integration + RAG pipeline
 │   ├── routes/
 │   │   ├── animeRoutes.js      # Anime sections, search, single anime detail
-│   │   └── anilistRoute.js     # Hero trailers with 6-hour in-memory cache
+│   │   └── malRoute.js         # Hero trailers with 6-hour in-memory cache
 │   ├── models/
 │   │   ├── User.js             # User schema with nested profile subdocument
 │   │   └── AnimeList.js        # Per-category anime entry subdocuments
@@ -118,7 +118,7 @@ otakushelf/src/
     │   ├── profile.jsx         # Profile page with Recharts genre chart
     │   ├── AuthContext.jsx     # Global auth state with exponential backoff retry
     │   ├── AnimeTransition.jsx # Per-route themed transition animations
-    │   └── relatedsection.jsx  # Sequel/prequel data via AniList + Jikan
+    │   └── relatedsection.jsx  # Sequel/prequel data via MyAnimeList relations
     └── Stylesheets/            # Per-component CSS + global mobile.css as final cascade
 ```
 
@@ -134,8 +134,8 @@ otakushelf/src/
 | MongoDB + Mongoose | Database and ODM |
 | Passport.js + JWT | Google OAuth 2.0 and stateless auth tokens |
 | Mistral AI | LLM powering OtakuAI |
-| AniList GraphQL | Primary anime data source |
-| Jikan REST API | MAL image and relation fallback |
+| MyAnimeList API v2 | Primary anime data source (X-MAL-CLIENT-ID) |
+| YouTube Data API v3 | Trailer discovery |
 | ws (WebSocket) | Real-time import progress streaming |
 | Nodemailer | Password reset email delivery |
 | Helmet + express-rate-limit | Security headers and rate limiting |
@@ -168,8 +168,8 @@ React SPA (Vite build) ──────────── Static hosting
     ▼
 Express.js API Server ───────────── Node.js hosting (e.g. Render)
     │
-    ├── AniList GraphQL API   anime data          (no API key required)
-    ├── Jikan REST API        MAL image fallback  (public)
+    ├── MyAnimeList API v2     anime metadata       (X-MAL-CLIENT-ID)
+    ├── YouTube Data API v3    trailer discovery    (API key)
     ├── Mistral AI API        OtakuAI responses   (API key)
     └── MongoDB Atlas         users, lists, sessions
 ```
@@ -276,8 +276,8 @@ Please follow conventional commit prefixes: `feat:` `fix:` `docs:` `refactor:`
 
 ## 🙏 Acknowledgements
 
-- [AniList](https://anilist.co) — Free GraphQL anime database
-- [Jikan](https://jikan.moe) — Unofficial MyAnimeList REST API
+- [MyAnimeList](https://myanimelist.net) — Official MyAnimeList API v2 (metadata source)
+- [YouTube Data API](https://developers.google.com/youtube/v3) — Trailer discovery
 - [Mistral AI](https://mistral.ai) — LLM behind OtakuAI
 - [Framer Motion](https://framer.com/motion) — Animation library
 - [Recharts](https://recharts.org) — React charting library

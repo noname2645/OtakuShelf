@@ -404,7 +404,7 @@ const BADGES = [
   },
 
   // ─────────────────────────────────────────────────────────────────
-  // CATEGORY 6 — GENRE EXPLORER (19, one per AniList genre)
+  // CATEGORY 6 — GENRE EXPLORER (19, one per genre)
   // ─────────────────────────────────────────────────────────────────
   {
     id: 'genre_action',

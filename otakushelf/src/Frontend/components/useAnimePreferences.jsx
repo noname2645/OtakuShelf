@@ -12,7 +12,7 @@ export const useAnimePreferences = () => {
 
   /**
    * Returns the preferred title string for a given anime object.
-   * Expects title objects in Anilist schema: { romaji, english, native }
+   * Expects title objects in normalized schema: { romaji, english, native }
    */
   const getPreferredTitle = (titleObj) => {
     if (!titleObj) return "Unknown Title";

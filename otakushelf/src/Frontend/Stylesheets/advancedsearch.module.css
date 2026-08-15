@@ -1,4 +1,4 @@
-body {
+﻿body {
   font-family: 'Bricolage Grotesque', sans-serif;
 }
 
@@ -181,7 +181,7 @@ body {
   }
 }
 
-/* ── Filter Buttons & Reset ─────────────────────────────────────────────── */
+/* â”€â”€ Filter Buttons & Reset â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .resetBtn,
 .searchBtn {
   padding: 11px 22px;
@@ -216,7 +216,7 @@ body {
   transform: translateY(0) scale(0.97);
 }
 
-/* ── Dropdown Filter Bar ────────────────────────────────────────────────── */
+/* â”€â”€ Dropdown Filter Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .dropdownFilters {
   font-family: "Bricolage Grotesque", sans-serif;
   display: flex;
@@ -288,7 +288,7 @@ body {
   opacity: 1;
 }
 
-/* ── Dropdown Panel (Dark Glassmorphism) ────────────────────────────────── */
+/* â”€â”€ Dropdown Panel (Dark Glassmorphism) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .dropdownMenu {
   display: none;
   position: absolute;
@@ -337,7 +337,7 @@ body {
   }
 }
 
-/* ── Options Grid ───────────────────────────────────────────────────────── */
+/* â”€â”€ Options Grid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .dropdownContent {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -428,7 +428,7 @@ body {
   gap: 4px;
 }
 
-/* ── Checkbox / Radio Labels ────────────────────────────────────────────── */
+/* â”€â”€ Checkbox / Radio Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .checkboxLabel {
   display: flex;
   align-items: center;
@@ -463,7 +463,7 @@ body {
   font-weight: 600;
 }
 
-/* ── Score Range Styling ────────────────────────────────────────────────── */
+/* â”€â”€ Score Range Styling â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .scoreRange {
   padding: 16px;
 }
@@ -498,7 +498,7 @@ body {
   border: 2px solid rgba(255, 255, 255, 0.2);
 }
 
-/* ── Year Input ─────────────────────────────────────────────────────────── */
+/* â”€â”€ Year Input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .textInput {
   width: 100%;
   padding: 10px 12px;
@@ -845,7 +845,7 @@ body {
 
 /* Performance optimizations */
 .animeCard {
-  contain: layout style; /* removed 'content' — it blocks width from grid parent on mobile */
+  contain: layout style; /* removed 'content' â€” it blocks width from grid parent on mobile */
   transform: translateZ(0);
 }
 
@@ -863,7 +863,7 @@ body {
   }
 
   .animeCard {
-    height: 320px;
+    height: 385px;
     max-width: 200px;
   }
 }
@@ -886,7 +886,7 @@ body {
   }
 
   .animeCard {
-    height: 300px;
+    height: 365px;
     max-width: 180px;
   }
 
@@ -954,7 +954,7 @@ body {
   }
 
   .animeCard {
-    height: 300px;
+    height: 365px;
     max-width: 100%;
     width: 100%;
     margin: 0 auto;
@@ -981,7 +981,7 @@ body {
   }
 
   .animeCard {
-    height: 300px;
+    height: 365px;
     max-width: 100%;
     width: 100%;
     margin: 0 auto;
@@ -1043,7 +1043,7 @@ body {
   }
 
   .animeCard {
-    height: 300px;
+    height: 365px;
     max-width: 100%;
     width: 100%;
   }
@@ -1083,7 +1083,7 @@ body {
   }
 
   .animeCard {
-    height: 285px;
+    height: 350px;
     max-width: 100%;
     width: 100%;
   }

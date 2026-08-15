@@ -10,13 +10,13 @@ import HomeSEOContent from './HomeSEOContent.jsx';
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from 'react-router-dom';
 import { usePageLoader } from './PageLoaderContext.jsx';
-import { fetchSectionsFromAniList, readCache, writeCache } from '../lib/anilistClient.js';
+import { readCache, writeCache } from '../lib/storage.js';
 
 // API base URL
 const API = import.meta.env.VITE_API_BASE_URL;
 
 // Stale-while-revalidate key
-const CACHE_KEY = 'animeSections_normalized_v2';
+const CACHE_KEY = 'animeSections_normalized_v3';
 const STALE_TIME = 1000 * 60 * 60;
 
 import AnimeCard from './AnimeCardUI.jsx';
@@ -220,7 +220,7 @@ const AnimeHomepage = () => {
             averageScore: anime.averageScore || anime.score || anime.rating || null,
             status: anime.status || anime.airing_status || null,
             genres: anime.genres || [],
-            studios: anime.studios?.edges?.map(e => e.node.name) || anime.studios?.map(s => s.name) || [],
+            studios: anime.studios?.edges?.map(e => e.node.name) || anime.studios?.nodes?.map(s => s.name) || (Array.isArray(anime.studios) ? anime.studios : []) || [],
             trailer: anime.trailer || null,
             format: anime.format || null,
             season: anime.season || null,
@@ -230,11 +230,10 @@ const AnimeHomepage = () => {
         };
     }, []);
 
-    // Data Fetching — cache-first, then API worker (fast path), then a direct
-    // AniList call from the browser. The worker's egress IP is blocked by
-    // AniList in production, so the direct browser call is what makes the
-    // sections appear on animeregistry.com / animeregistry.pages.dev. Every
-    // step has a timeout so the skeleton can never hang indefinitely.
+    // Data Fetching — cache-first, then the API worker. Every request goes
+    // through the backend (MAL requires the Client ID server-side, never in
+    // the browser), and every step has a timeout so the skeleton can never
+    // hang indefinitely.
     const hasSectionsContent = useCallback((obj) => {
         return !!obj && Object.values(obj).some(arr => arr?.length > 0);
     }, []);
@@ -275,7 +274,8 @@ const AnimeHomepage = () => {
               staleCacheRestored = true;
           }
 
-          // 3. API worker fast path (localhost / warmed KV cache).
+          // 3. API worker (MAL-backed). On success we're done — no browser
+          //    fallback is needed because the Client ID lives server-side.
           let backendOk = false;
           try {
               const response = await axios.get(`${API}/api/anime/anime-sections`, { timeout: 6000, signal: controller.signal });
@@ -290,25 +290,7 @@ const AnimeHomepage = () => {
               if (err.name !== 'CanceledError') console.error("Backend fetch:", err.message);
           }
 
-          if (backendOk) {
-              setLoading(false);
-              return;
-          }
-
-          // 4. Direct AniList from the browser (parallel + timeouts).
-          //    This always resolves — it can never leave the skeleton hanging.
-          try {
-              const sections = await fetchSectionsFromAniList({ signal: controller.signal });
-              if (hasSectionsContent(sections)) {
-                  const newSections = normalizeSections(sections);
-                  setSections(newSections);
-                  writeCache(CACHE_KEY, newSections);
-              }
-          } catch (err) {
-              if (err.name !== 'CanceledError') console.error("AniList direct fetch failed:", err);
-          }
-
-          if (!staleCacheRestored) setLoading(false);
+          if (!backendOk && !staleCacheRestored) setLoading(false);
       };
 
       loadWrapper();
@@ -353,8 +335,8 @@ const AnimeHomepage = () => {
         };
     }, []);
 
-    // Search Logic — queries AniList directly from the browser (worker egress
-    // IP is blocked by AniList, so proxying through the worker returns 500).
+    // Search Logic — goes through the API worker (MAL-backed). The Client ID
+    // stays on the backend, so the browser never talks to MAL directly.
     useEffect(() => {
         if (!searchQuery.trim()) {
             setIsSearching(false);
@@ -370,25 +352,11 @@ const AnimeHomepage = () => {
 
         const searchTimer = setTimeout(async () => {
             try {
-                const res = await axios.post('https://graphql.anilist.co', {
-                    query: `query ($search: String, $limit: Int) {
-                        Page(perPage: $limit) {
-                            media(search: $search, type: ANIME, isAdult: false) {
-                                id title { romaji english } coverImage { extraLarge large medium }
-                                bannerImage episodes format status genres averageScore
-                                description season seasonYear startDate { year month day }
-                                endDate { year month day } studios { edges { node { name } } }
-                                trailer { id site }
-                            }
-                        }
-                    }`,
-                    variables: { search: searchQuery.trim(), limit: 20 },
-                }, {
+                const res = await axios.get(`${API}/api/anime/search`, {
+                    params: { q: searchQuery.trim(), limit: 20 },
                     signal: controllerRef.current.signal,
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                 });
-                if (res.data?.errors) throw new Error(res.data.errors[0]?.message || 'GraphQL error');
-                const media = res.data?.data?.Page?.media || [];
+                const media = res.data?.data || [];
                 setSearchResults(media.map(normalizeGridAnime).filter(Boolean));
             } catch (err) {
                 if (!axios.isCancel(err)) console.error("Search error", err);

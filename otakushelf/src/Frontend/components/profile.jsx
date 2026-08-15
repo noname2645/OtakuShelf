@@ -133,7 +133,7 @@ const ProfilePage = () => {
     } catch (e) { /* ignore cache errors */ }
   };
 
-  // Official 19 AniList genres
+  // All MAL genres
   const ALL_ANIME_GENRES = [
     "Action", "Adventure", "Avant Garde", "Award Winning", "Boys Love",
     "Comedy", "Drama", "Fantasy", "Girls Love", "Gourmet", "Horror",
@@ -699,7 +699,7 @@ const ProfilePage = () => {
     return heatmapData.flat().filter(d => d.count > 0).length;
   }, [heatmapData]);
 
-  // Fetch AniList details for a batch of entries (cached endpoint used by the Modal)
+  // Fetch anime details for a batch of entries (cached endpoint used by the Modal)
   const enrichWithScores = async (entries, setter) => {
     if (!Array.isArray(entries) || entries.length === 0) return;
     pendingWorkRef.current += 1;

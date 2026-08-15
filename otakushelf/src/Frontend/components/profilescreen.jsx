@@ -102,7 +102,7 @@ const toAnimeShape = (entry) => {
   };
 };
 
-// Fetch AniList details for a batch of entries (cached endpoint used by the Modal)
+// Fetch anime details for a batch of entries (cached endpoint used by the Modal)
 const enrichWithScores = async (entries, setter) => {
   if (!Array.isArray(entries) || entries.length === 0) return;
   const results = await Promise.all(

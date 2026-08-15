@@ -9,18 +9,9 @@ import AnimeCardUI from "./AnimeCardUI.jsx";
 import Search from "../images/search.png";
 import { usePageLoader } from "./PageLoaderContext.jsx";
 
-// Create a clean axios instance for AniList without auth headers
-const anilistClient = axios.create({
-  baseURL: "https://graphql.anilist.co",
-  headers: {
-    "Content-Type": "application/json",
-    "Accept": "application/json"
-  },
-  withCredentials: false
-});
-
-// Ensure no auth headers are sent to AniList
-delete anilistClient.defaults.headers.common["Authorization"];
+// Anime data flows through the backend (MAL-backed). The MAL Client ID lives
+// server-side, so the browser never talks to MAL directly.
+const API = import.meta.env.VITE_API_BASE_URL;
 
 // Memoized constants to prevent recreation - filtered for appropriate content
 const ANIME_GENRES = [
@@ -53,117 +44,7 @@ const FILTER_OPTIONS = {
   status: ["FINISHED", "RELEASING", "TBA"]
 };
 
-// Enhanced GraphQL query with related anime and trailer
-const ANIME_SEARCH_QUERY = `
-  query AdvancedSearch(
-    $page: Int = 1,
-    $perPage: Int = 20,
-    $search: String,
-    $format_in: [MediaFormat],
-    $status_in: [MediaStatus],
-    $averageScore_greater: Int,
-    $season: MediaSeason,
-    $seasonYear: Int,
-    $genre_in: [String]
-  ) {
-    Page(page: $page, perPage: $perPage) {
-      pageInfo {
-        total
-        currentPage
-        lastPage
-        hasNextPage
-      }
-      media(
-        type: ANIME,
-        isAdult: false,
-        search: $search,
-        format_in: $format_in,
-        status_in: $status_in,
-        averageScore_greater: $averageScore_greater,
-        season: $season,
-        seasonYear: $seasonYear,
-        genre_in: $genre_in,
-        sort: POPULARITY_DESC
-      ) {
-        id
-        idMal
-        title {
-          romaji
-          english
-          native
-          userPreferred
-        }
-        coverImage {
-          large
-          extraLarge
-          medium
-          color
-        }
-        bannerImage
-        description
-        episodes
-        duration
-        format
-        status
-        genres
-        averageScore
-        meanScore
-        season
-        seasonYear
-        source
-        startDate {
-          year
-          month
-          day
-        }
-        endDate {
-          year
-          month
-          day
-        }
-        # Add trailer data
-        trailer {
-          id
-          site
-          thumbnail
-        }
-        # Add studio data
-        studios {
-          nodes {
-            name
-          }
-        }
-        # Add relations data
-        relations {
-          edges {
-            relationType
-            node {
-              id
-              idMal
-              title {
-                romaji
-                english
-                native
-                userPreferred
-              }
-              coverImage {
-                large
-                extraLarge
-                medium
-                color
-              }
-              format
-              status
-              episodes
-              averageScore
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
+// Enhanced query shape is handled by the backend MAL endpoint
 function AdvancedSearch() {
   const { finishLoading } = usePageLoader();
   const [searchText, setSearchText] = useState("");
@@ -283,40 +164,43 @@ function AdvancedSearch() {
       thumbnail: rawAnime.trailer.thumbnail || null
     } : null;
 
-    // Clean studios data
-    const studios = {
-      nodes: rawAnime.studios?.nodes?.map(node => ({
-        name: node.name || "Unknown Studio"
-      })) || []
-    };
+    // Clean studios data (legacy edges/nodes, or MAL name array)
+    const studios = Array.isArray(rawAnime.studios)
+      ? rawAnime.studios.map(name => ({ name: name || "Unknown Studio" }))
+      : {
+          nodes: rawAnime.studios?.nodes?.map(node => ({
+            name: node.name || "Unknown Studio"
+          })) || []
+        };
 
     // Clean relations data to prevent object rendering issues
     const relations = {
-      edges: rawAnime.relations?.edges?.map(edge => ({
-        relationType: edge.relationType || "RELATED",
-        node: edge.node ? {
-          id: edge.node.id,
-          idMal: edge.node.idMal,
-          title: typeof edge.node.title === 'string'
-            ? edge.node.title
-            : {
-              romaji: edge.node.title?.romaji || "",
-              english: edge.node.title?.english || "",
-              native: edge.node.title?.native || "",
-              userPreferred: edge.node.title?.userPreferred || ""
+      edges: (rawAnime.relations?.edges || rawAnime.related || [])
+        .map(edge => ({
+          relationType: edge.relationType || "RELATED",
+          node: edge.node ? {
+            id: edge.node.id,
+            idMal: edge.node.idMal,
+            title: typeof edge.node.title === 'string'
+              ? edge.node.title
+              : {
+                romaji: edge.node.title?.romaji || "",
+                english: edge.node.title?.english || "",
+                native: edge.node.title?.native || "",
+                userPreferred: edge.node.title?.userPreferred || ""
+              },
+            coverImage: edge.node.coverImage || {
+              large: '/placeholder-cover.png',
+              extraLarge: '/placeholder-cover.png',
+              medium: '/placeholder-cover.png',
+              color: null
             },
-          coverImage: edge.node.coverImage || {
-            large: '/placeholder-cover.png',
-            extraLarge: '/placeholder-cover.png',
-            medium: '/placeholder-cover.png',
-            color: null
-          },
-          format: edge.node.format || "Unknown",
-          status: edge.node.status || "Unknown",
-          episodes: edge.node.episodes || 0,
-          averageScore: edge.node.averageScore || null
-        } : null
-      })).filter(edge => edge.node !== null) || []
+            format: edge.node.format || "Unknown",
+            status: edge.node.status || "Unknown",
+            episodes: edge.node.episodes || 0,
+            averageScore: edge.node.averageScore || null
+          } : null
+        })).filter(edge => edge.node !== null) || []
     };
 
     return {
@@ -351,7 +235,7 @@ function AdvancedSearch() {
     };
   }, []);
 
-  // Fixed search function using clean anilistClient
+  // Fixed search function using the backend MAL endpoint
   const searchForAnime = useCallback(async (pageNumber = 1, isNewSearch = false, searchQuery = "") => {
     // console.log("=== SEARCH START ===");
     // console.log("Page:", pageNumber, "New search:", isNewSearch);
@@ -363,89 +247,69 @@ function AdvancedSearch() {
     }
 
     try {
-      // Build variables object
-      const variables = {
+      // Build payload
+      const payload = {
         page: pageNumber,
         perPage: 20
       };
 
       // Add search if present
       if (searchQuery && searchQuery.trim().length > 0) {
-        variables.search = searchQuery.trim();
+        payload.search = searchQuery.trim();
       }
 
       // Add filters only if they have values
       if (filterOptions.type && filterOptions.type.length > 0) {
-        variables.format_in = filterOptions.type;
+        payload.format_in = filterOptions.type;
       }
 
       if (filterOptions.status && filterOptions.status.length > 0) {
-        variables.status_in = filterOptions.status;
+        payload.status_in = filterOptions.status;
       }
 
       // Handle minimum score
       if (filterOptions.minimumScore > 0) {
-        variables.averageScore_greater = Math.floor(filterOptions.minimumScore * 10);
+        payload.averageScore_greater = Math.floor(filterOptions.minimumScore * 10);
       }
 
       // Handle season
       if (filterOptions.season) {
-        variables.season = filterOptions.season;
+        payload.season = filterOptions.season;
       }
 
       // Handle year
       if (filterOptions.seasonYear && filterOptions.seasonYear.trim() !== "") {
         const year = parseInt(filterOptions.seasonYear);
         if (!isNaN(year) && year > 1900) {
-          variables.seasonYear = year;
+          payload.seasonYear = year;
         }
       }
 
       // Handle genres
       if (filterOptions.genres && filterOptions.genres.length > 0) {
-        variables.genre_in = filterOptions.genres;
+        payload.genre_in = filterOptions.genres;
       }
 
-      // Remove undefined variables
-      Object.keys(variables).forEach(key => {
-        if (variables[key] === undefined ||
-          variables[key] === null ||
-          (Array.isArray(variables[key]) && variables[key].length === 0)) {
-          delete variables[key];
+      // Remove undefined fields
+      Object.keys(payload).forEach(key => {
+        if (payload[key] === undefined ||
+          payload[key] === null ||
+          (Array.isArray(payload[key]) && payload[key].length === 0)) {
+          delete payload[key];
         }
       });
 
-      // console.log("API Variables:", JSON.stringify(variables, null, 2));
+      // Use the backend (MAL-backed) endpoint
+      const response = await axios.post(`${API}/api/anime/advanced-search`, payload);
 
-      // Use the clean anilistClient (no auth headers)
-      const response = await anilistClient.post("/", {
-        query: ANIME_SEARCH_QUERY,
-        variables
-      });
-
-      // console.log("=== API RESPONSE ===");
-      // console.log("Response status:", response.status);
-
-      if (response.data.errors) {
-        console.error("GraphQL Errors:", response.data.errors);
-        throw new Error(response.data.errors[0]?.message || "GraphQL error");
-      }
-
-      if (!response.data?.data?.Page) {
-        console.error("Invalid response structure:", response.data);
+      const responseData = response.data?.data;
+      if (!responseData?.items) {
         throw new Error("Invalid API response structure");
       }
 
-      const responseData = response.data.data.Page;
-      const cleanedAnimeList = responseData.media.map(cleanUpAnimeData);
+      const cleanedAnimeList = responseData.items.map(cleanUpAnimeData);
 
-      // console.log("Cleaned anime list length:", cleanedAnimeList.length);
-      if (cleanedAnimeList.length > 0) {
-        // console.log("First anime:", cleanedAnimeList[0].title);
-      }
-
-      setHasMorePages(responseData.pageInfo.hasNextPage);
-
+      setHasMorePages(!!responseData.pageInfo?.hasNextPage);
 
       if (isNewSearch) {
         setSearchResults(cleanedAnimeList);
@@ -462,15 +326,6 @@ function AdvancedSearch() {
     } catch (error) {
       console.error("=== SEARCH ERROR ===");
       console.error("Error message:", error.message);
-
-      if (error.response) {
-        console.error("Error response data:", error.response.data);
-        console.error("Error status:", error.response.status);
-
-        if (error.response.data?.errors) {
-          console.error("GraphQL errors:", JSON.stringify(error.response.data.errors, null, 2));
-        }
-      }
 
       if (isNewSearch) {
         setSearchResults([]);

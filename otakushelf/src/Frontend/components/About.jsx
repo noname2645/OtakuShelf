@@ -14,7 +14,7 @@ const About = () => (
 
     <h2>Our Mission</h2>
     <p>
-      There are already anime databases like MyAnimeList and AniList, but for many fans they feel
+      There are already anime databases like MyAnimeList, but for many fans they feel
       cluttered and dated. Our mission is to build a modern alternative — an anime tracker that
       combines the tracking power longtime fans expect with a fresh, distraction-free interface and
       a little bit of fun.
@@ -76,8 +76,8 @@ const About = () => (
     <h2>Built by Fans, For Fans</h2>
     <p>
       AnimeRegistry is an independent project maintained by anime fans. It is not affiliated with,
-      endorsed by, or connected to MyAnimeList, AniList, Anime-Planet or any anime studio. The anime
-      metadata you see is powered by AniList, and trailers come from YouTube, both owned by their
+      endorsed by, or connected to MyAnimeList or any anime studio. Anime metadata is sourced from
+      the official MyAnimeList API, and trailers come from YouTube, both owned by their
       respective creators.
     </p>
     <p>

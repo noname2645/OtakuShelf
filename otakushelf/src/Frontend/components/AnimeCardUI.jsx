@@ -137,7 +137,9 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
     }, [anime]);
 
     // Dimensions matching the smaller card layout requirements
-    const defaultHeight = isMobile ? '260px' : '340px';
+    const defaultHeight = isGrid
+      ? (isMobile ? '320px' : '385px')
+      : (isMobile ? '260px' : '340px');
     const defaultWidth = isMobile ? '170px' : '220px';
     
     const height = customHeight || defaultHeight;

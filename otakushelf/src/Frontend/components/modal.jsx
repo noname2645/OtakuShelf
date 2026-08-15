@@ -28,7 +28,7 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
     const isInList = !!userListStatus;
 
     // HELPER FUNCTIONS - No hooks for simple functions
-    const formatAniListDate = (dateObj) => {
+    const formatMALDate = (dateObj) => {
         if (!dateObj) return "TBA";
         if (typeof dateObj === 'string') {
             const date = new Date(dateObj);
@@ -96,12 +96,12 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
         const hasEnd = isValidDateObj(src.endDate);
 
         if (src.format === "MOVIE") {
-            return hasStart ? formatAniListDate(src.startDate) : "TBA";
+            return hasStart ? formatMALDate(src.startDate) : "TBA";
         }
 
         if (hasStart && hasEnd) {
-            const start = formatAniListDate(src.startDate);
-            const end = formatAniListDate(src.endDate);
+            const start = formatMALDate(src.startDate);
+            const end = formatMALDate(src.endDate);
             if (start === "TBA" && end === "TBA") {
                 if (src.seasonYear) return String(src.seasonYear);
                 if (src.year) return String(src.year);
@@ -111,7 +111,7 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
         }
 
         if (hasStart) {
-            const startDate = formatAniListDate(src.startDate);
+            const startDate = formatMALDate(src.startDate);
             if (startDate === "TBA") {
                 if (src.seasonYear) return String(src.seasonYear);
                 if (src.year) return String(src.year);

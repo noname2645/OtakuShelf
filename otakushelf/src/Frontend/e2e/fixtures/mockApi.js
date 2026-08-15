@@ -1,7 +1,6 @@
 // Shared mock data + route interception for E2E tests.
-// The app talks to the backend at VITE_API_BASE_URL (http://localhost:8787 in dev)
-// and directly to AniList (https://graphql.anilist.co). Tests mock all of it so
-// they are deterministic and never depend on a live backend.
+// The app talks to the backend at VITE_API_BASE_URL (http://localhost:8787 in dev).
+// Tests mock all of it so they are deterministic and never depend on a live backend.
 
 export const API = 'http://localhost:8787';
 
@@ -12,12 +11,12 @@ const media = (id, idMal, title) => ({
   idMal,
   title: { romaji: title, english: title, native: title },
   coverImage: {
-    extraLarge: `https://s4.anilist.co/media/extra/${id}.jpg`,
-    large: `https://s4.anilist.co/media/large/${id}.jpg`,
-    medium: `https://s4.anilist.co/media/medium/${id}.jpg`,
+    extraLarge: `https://cdn.myanimelist.net/images/anime/${id}.jpg`,
+    large: `https://cdn.myanimelist.net/images/anime/large/${id}.jpg`,
+    medium: `https://cdn.myanimelist.net/images/anime/medium/${id}.jpg`,
     color: '#ff5900',
   },
-  bannerImage: `https://s4.anilist.co/banner/${id}.jpg`,
+  bannerImage: `https://cdn.myanimelist.net/banner/${id}.jpg`,
   description: `<p>${title} description for testing.</p>`,
   episodes: 24,
   averageScore: 82,
@@ -82,7 +81,7 @@ const TRANSPARENT_GIF = Buffer.from(
 );
 
 export function installImageMocks(page) {
-  return page.route(/(https?:\/\/)(s4|image)\.anilist\.co\/.*|https:\/\/.*\.(png|jpg|jpeg|webp|avif|gif)(\?.*)?$/i, (route) => {
+  return page.route(/(https?:\/\/)cdn\.myanimelist\.net\/.*|https:\/\/.*\.(png|jpg|jpeg|webp|avif|gif)(\?.*)?$/i, (route) => {
     return route.fulfill({
       status: 200,
       contentType: 'image/gif',
@@ -92,7 +91,7 @@ export function installImageMocks(page) {
 }
 
 /**
- * Install backend + AniList mocks.
+ * Install backend mocks.
  * @param {import('@playwright/test').Page} page
  * @param {object} opts
  * @param {object} opts.list  - value returned by GET /api/list/:userId
@@ -121,8 +120,16 @@ export function installMocks(page, {
         return route.fulfill({ json: ok(searchResults) });
       }
 
-      if (pathname === '/api/anilist/hero-trailers') {
+      if (pathname === '/api/anime/hero-trailers') {
         return route.fulfill({ json: ok([]) });
+      }
+
+      if (pathname === '/api/anime/related') {
+        return route.fulfill({ json: ok([]) });
+      }
+
+      if (pathname === '/api/anime/advanced-search') {
+        return route.fulfill({ json: ok({ items: Object.values(ANIME), pageInfo: { hasNextPage: false } }) });
       }
 
       if (pathname === '/auth/me') {
@@ -175,18 +182,12 @@ export function installMocks(page, {
       }
     }
 
-    // AniList GraphQL (home fallback, advanced search, related section)
-    if (url.origin === 'https://graphql.anilist.co') {
-      return route.fulfill({ json: { data: { Page: { media: Object.values(ANIME) } } } });
-    }
-
-    // Anything else (Jikan etc.) — let it through.
+    // Anything else — let it through.
     return route.continue();
   };
 
   return Promise.all([
     page.route(`${API}/**`, handle),
-    page.route('https://graphql.anilist.co/**', handle),
     installImageMocks(page),
   ]);
 }

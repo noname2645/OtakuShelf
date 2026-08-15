@@ -162,9 +162,9 @@ export function createDb(env) {
       return 1
     },
 
-    updateById: async (collection, id, update) => {
+    updateById: async (collection, id, update, existingItem) => {
       const m = model(prisma, collection)
-      const item = await m.findFirst({ where: { id } })
+      const item = existingItem || await m.findFirst({ where: { id } })
       if (update.$set) {
         await m.update({ where: { id }, data: expandDotted(item, update.$set) })
       }
