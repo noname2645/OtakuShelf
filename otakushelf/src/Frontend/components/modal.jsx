@@ -327,6 +327,12 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
         if (anime?.id || anime?.animeId) {
             setSynopsisModalOpen(false);
             setActiveTab("info");
+        }
+    }, [anime?.id, anime?.animeId]);
+
+    // Sync trailer id when anime changes or enriched data arrives (without resetting the active tab)
+    useEffect(() => {
+        if (anime?.id || anime?.animeId) {
             setTrailerVideoId(animeData?.trailerVideoId || null);
         }
     }, [anime?.id, anime?.animeId, animeData?.trailerVideoId]);
