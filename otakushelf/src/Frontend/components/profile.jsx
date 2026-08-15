@@ -1213,6 +1213,7 @@ const ProfilePage = () => {
                       anime={anime}
                       index={idx + 1}
                       isGrid
+                      customHeight="315px"
                       onClick={openAnimeModal}
                     />
                   ))}
@@ -1249,6 +1250,7 @@ const ProfilePage = () => {
                     anime={toAnimeShape(anime)}
                     index={idx}
                     isGrid
+                    customHeight="350px"
                     onClick={openAnimeModal}
                   />
                 ))}

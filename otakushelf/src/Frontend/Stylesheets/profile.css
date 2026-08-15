@@ -761,7 +761,7 @@
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 16px;
-  height: 700px;
+  height: 640px;
 }
 
 /* Featured card */
@@ -788,7 +788,10 @@
 }
 .rw-featured-overlay {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 45%;
   background: linear-gradient(to top, rgba(3,7,18,0.92) 0%, rgba(3,7,18,0.2) 50%, transparent 100%);
   display: flex;
   flex-direction: column;
@@ -901,7 +904,7 @@
   background-size: 200% 100%;
   animation: skeleton-shimmer 2s infinite linear;
   border: 1px solid rgba(255, 255, 255, 0.05);
-  aspect-ratio: 2/3;
+  height: 350px;
 }
 
 .fav-card {
@@ -946,7 +949,7 @@
 }
 .fav-placeholder {
   width: 100%;
-  height: 340px;
+  height: 350px;
   aspect-ratio: auto;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.04);
@@ -1183,7 +1186,8 @@
   .ach-section, .rw-section, .fav-section, .heatmap-section { padding: 40px 4%; }
   .genre-identity { padding: 60px 4% 70px; }
   .fav-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .fav-placeholder { height: 260px; }
+  .fav-placeholder { height: 320px; }
+  .fav-skeleton-card { height: 320px; }
   .genre-pills-row { flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
   .genre-pill { min-width: 48px; padding: 0 8px; height: 34px; }
   .genre-pill-pct { display: none; }
