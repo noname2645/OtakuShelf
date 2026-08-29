@@ -8,10 +8,58 @@ import '../Stylesheets/legal.css';
 
 /**
  * Shared layout for informational pages (Privacy, Terms, About, Contact).
+ * Title/description are mapped to full SEO values so each page has unique
+ * meta and a self-referencing canonical.
  */
+const SEO_MAP = {
+  "About Us": {
+    title: "About AnimeRegistry — Our Mission & Story",
+    canonical: "https://animeregistry.com/about",
+    robots: "index, follow",
+    ogType: "article",
+  },
+  "Privacy Policy": {
+    title: "Privacy Policy — How AnimeRegistry Protects Your Data",
+    canonical: "https://animeregistry.com/privacy",
+    robots: "index, follow",
+    ogType: "article",
+  },
+  "Terms & Conditions": {
+    title: "Terms & Conditions — AnimeRegistry",
+    canonical: "https://animeregistry.com/terms",
+    robots: "index, follow",
+    ogType: "article",
+  },
+  // decoded variant (JSX may pass "&" not "&amp;")
+  "Terms &amp; Conditions": {
+    title: "Terms & Conditions — AnimeRegistry",
+    canonical: "https://animeregistry.com/terms",
+    robots: "index, follow",
+    ogType: "article",
+  },
+  "Contact Us": {
+    title: "Contact Us — Get in Touch with AnimeRegistry",
+    canonical: "https://animeregistry.com/contact",
+    robots: "index, follow",
+    ogType: "website",
+  },
+  "Cookie Policy": {
+    title: "Cookie Policy — How AnimeRegistry Uses Cookies",
+    canonical: "https://animeregistry.com/cookie-policy",
+    robots: "index, follow",
+    ogType: "article",
+  },
+};
+
 const LegalLayout = ({ title, description, children }) => {
   const { finishLoading } = usePageLoader();
-  usePageMeta(title, description);
+  const seo = SEO_MAP[title] || {};
+  usePageMeta(seo.title || title, description, {
+    canonical: seo.canonical,
+    ogUrl: seo.canonical,
+    ogType: seo.ogType,
+    robots: seo.robots,
+  });
 
   useEffect(() => {
     finishLoading();

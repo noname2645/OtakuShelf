@@ -1,6 +1,24 @@
 User-agent: *
 Allow: /
+
+# Private / user-specific areas — must not be crawled or indexed
+Disallow: /profile
+Disallow: /profile/
 Disallow: /profile/*
+Disallow: /list
+Disallow: /list/
 Disallow: /settings
+Disallow: /settings/
+Disallow: /auth/
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /offline
+Disallow: /500
+Disallow: /api/
+Disallow: /*?q=
+Disallow: /*?*
+
+# Crawl-delay hint (optional, not enforced by Google but harmless)
+# Crawl-delay: 1
 
 Sitemap: https://animeregistry.com/sitemap.xml

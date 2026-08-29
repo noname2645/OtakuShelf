@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from 'react-router-dom';
 import { usePageLoader } from './PageLoaderContext.jsx';
 import { readCache, writeCache } from '../lib/storage.js';
+import usePageMeta from '../hooks/usePageMeta.js';
 
 // API base URL
 const API = import.meta.env.VITE_API_BASE_URL;
@@ -168,6 +169,11 @@ AnimeSection.displayName = 'AnimeSection';
 const AnimeHomepage = () => {
     const navigate = useNavigate();
     const { finishLoading } = usePageLoader();
+    usePageMeta(
+      "AnimeRegistry — Anime List & Tracker | Watchlist, Ratings, Stats",
+      "Create your free anime list and track every series you watch. Rate anime, write reviews, earn badges, and import your MyAnimeList library today.",
+      { canonical: "https://animeregistry.com/", ogUrl: "https://animeregistry.com/", ogType: "website", robots: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" }
+    );
     useEffect(() => {
         window.__homeMounts = (window.__homeMounts || 0) + 1;
         console.log('HOME_MOUNT', window.__homeMounts);

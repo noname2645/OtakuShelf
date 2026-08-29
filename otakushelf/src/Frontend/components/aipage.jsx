@@ -9,12 +9,18 @@ import BottomNavBar from "./bottom.jsx";
 import { useAuth } from "./AuthContext.jsx";
 import { motion, AnimatePresence } from "framer-motion";
 import { usePageLoader } from "./PageLoaderContext.jsx";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 import otakuAI from "../images/otakuai_no_bg.png";
 
 const AIPage = () => {
     const { finishLoading } = usePageLoader();
     useEffect(() => { finishLoading(); }, [finishLoading]);
+    usePageMeta(
+      "OtakuAI — Your Anime Companion & Recommendation Chat | AnimeRegistry",
+      "Chat with OtakuAI, your personal anime companion. Get instant recommendations, discover hidden gems, and find your next binge-worthy series based on your watchlist.",
+      { canonical: "https://animeregistry.com/ai", ogUrl: "https://animeregistry.com/ai", ogType: "website", robots: "index, follow" }
+    );
     const [input, setInput] = useState("");
     const [messages, setMessages] = useState([]);
     const [loading, setLoading] = useState(false);

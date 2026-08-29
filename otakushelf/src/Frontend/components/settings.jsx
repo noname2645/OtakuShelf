@@ -6,6 +6,7 @@ import BottomNavBar from "../components/bottom.jsx";
 import { useAuth } from "../components/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import { usePageLoader } from "./PageLoaderContext.jsx";
+import usePageMeta from "../hooks/usePageMeta.js";
 const ArrowIcon = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
     <path d="M6 3L11 8L6 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -258,6 +259,7 @@ const SettingsPage = ({ isModal = false }) => {
   const [activeTab, setActiveTab] = useState("security");
   const [loading, setLoading] = useState(true);
   const { finishLoading } = usePageLoader();
+  usePageMeta("Settings — Manage Your Account | AnimeRegistry", "Manage your AnimeRegistry account settings.", { robots: "noindex, nofollow" });
   useEffect(() => {
     if (!isModal && !authLoading && !loading) {
       requestAnimationFrame(() => {

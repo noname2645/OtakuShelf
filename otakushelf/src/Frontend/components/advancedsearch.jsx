@@ -8,6 +8,7 @@ import "../Stylesheets/home.css";
 import AnimeCardUI from "./AnimeCardUI.jsx";
 import Search from "../images/search.png";
 import { usePageLoader } from "./PageLoaderContext.jsx";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 // Anime data flows through the backend (MAL-backed). The MAL Client ID lives
 // server-side, so the browser never talks to MAL directly.
@@ -47,6 +48,11 @@ const FILTER_OPTIONS = {
 // Enhanced query shape is handled by the backend MAL endpoint
 function AdvancedSearch() {
   const { finishLoading } = usePageLoader();
+  usePageMeta(
+    "Browse Anime Catalog — Advanced Search & Filters | AnimeRegistry",
+    "Browse the AnimeRegistry catalog. Filter by genre, season, year, score, format and airing status to find your next favorite anime. Discover trending, top-rated and upcoming titles.",
+    { canonical: "https://animeregistry.com/advance", ogUrl: "https://animeregistry.com/advance", ogType: "website", robots: "index, follow, max-image-preview:large" }
+  );
   const [searchText, setSearchText] = useState("");
   const [isSearchPopupOpen, setIsSearchPopupOpen] = useState(false);
   // Simplified filter state

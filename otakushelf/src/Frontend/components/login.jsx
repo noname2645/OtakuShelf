@@ -10,10 +10,16 @@ import { usePageLoader } from "./PageLoaderContext.jsx";
 import emailIcon from "../images/message.png";
 import keyIcon from "../images/key.png";
 import { useGoogleAuth } from "./useGoogleAuth";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 const Login = () => {
   const { finishLoading } = usePageLoader();
   useEffect(() => { finishLoading(); }, [finishLoading]);
+  usePageMeta(
+    "Login — Sign in to Your Anime List | AnimeRegistry",
+    "Sign in to your AnimeRegistry account to manage your anime list, track episodes, and earn badges. Secure login with email or Google.",
+    { canonical: "https://animeregistry.com/login", ogUrl: "https://animeregistry.com/login", robots: "noindex, follow" }
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [requiresMfa, setRequiresMfa] = useState(false);
@@ -43,7 +49,7 @@ const Login = () => {
       const payload = { email, password };
       if (requiresMfa) payload.mfaCode = mfaCode;
 
-      const res = await axios.post(`${API}/auth/login`, payload);
+      const res = await axios.post(`${API}/auth/login`, payload, { timeout: 12000 });
       
       if (res.data.data?.requiresMfa) {
         setRequiresMfa(true);

@@ -23,10 +23,12 @@ const Footer = () => (
         <div className="footer-col">
           <h2 className="footer-col-title">Explore</h2>
           <ul>
-            <li><Link to="/home">Home</Link></li>
-            <li><Link to="/advance">Search</Link></li>
-            <li><Link to="/ai">AI Chat</Link></li>
-            <li><Link to="/list">My List</Link></li>
+            <li><Link to="/">Home</Link></li>
+            <li><Link to="/advance">Browse Anime</Link></li>
+            <li><Link to="/genres">Genres</Link></li>
+            <li><Link to="/studios">Studios</Link></li>
+            <li><Link to="/seasons">Seasons</Link></li>
+            <li><Link to="/ai">OtakuAI</Link></li>
           </ul>
         </div>
 

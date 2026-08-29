@@ -9,6 +9,7 @@ import BottomNavBar from "../components/bottom.jsx";
 import { useAnimePreferences } from './useAnimePreferences';
 import ErrorPage from './ErrorPage.jsx';
 import { usePageLoader } from './PageLoaderContext.jsx';
+import usePageMeta from '../hooks/usePageMeta.js';
 
 const StarRating = ({ rating, onRatingChange, disabled = false }) => {
   const [hoverRating, setHoverRating] = useState(0);
@@ -350,6 +351,11 @@ const PremiumAnimeCard = ({
 
 
 const EnhancedAnimeList = () => {
+  usePageMeta(
+    "My Anime List — Watching, Completed, Planned & Dropped | AnimeRegistry",
+    "Manage your personal anime list — track watching, completed, planned and dropped series, rate anime and log episode progress.",
+    { canonical: "https://animeregistry.com/list", robots: "noindex, nofollow" }
+  );
   const { preferences } = useAnimePreferences();
   const [activeTab, setActiveTab] = useState('watching');
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });

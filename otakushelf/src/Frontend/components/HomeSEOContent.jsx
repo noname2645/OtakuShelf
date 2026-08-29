@@ -89,7 +89,19 @@ const HomeSEOContent = () => (
         Browse trending shows, top-rated series, upcoming releases and the most-watched titles on
         this page, or open the{" "}
         <Link to="/advance" className="seo-link">advanced anime search</Link> to filter the catalog
-        by genre, status and more.
+        by genre, status and more. Explore{" "}
+        <Link to="/genres" className="seo-link">anime by genre</Link>,{" "}
+        <Link to="/studios" className="seo-link">anime by studio</Link> or{" "}
+        <Link to="/seasons" className="seo-link">seasonal anime lineups</Link>.
+      </p>
+      <p className="seo-links">
+        Popular genres:{" "}
+        <Link to="/genre/action" className="seo-link">Action</Link> ·{" "}
+        <Link to="/genre/romance" className="seo-link">Romance</Link> ·{" "}
+        <Link to="/genre/fantasy" className="seo-link">Fantasy</Link> ·{" "}
+        <Link to="/genre/comedy" className="seo-link">Comedy</Link> ·{" "}
+        <Link to="/genre/isekai" className="seo-link">Isekai</Link> ·{" "}
+        <Link to="/genre/psychological" className="seo-link">Psychological</Link>
       </p>
 
       <h2>Meet OtakuAI, Your Anime Companion</h2>

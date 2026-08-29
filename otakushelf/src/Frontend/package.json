@@ -4,7 +4,9 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node ./scripts/prerender.mjs",
+    "build:only": "vite build",
+    "prerender": "node ./scripts/prerender.mjs",
     "preview": "vite preview",
     "version:show": "node ../scripts/version.js",
     "version:patch": "node ../scripts/version.js patch",

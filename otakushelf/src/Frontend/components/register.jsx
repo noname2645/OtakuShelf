@@ -11,10 +11,16 @@ import passwordIcon from "../images/key.png";
 import googleIcon from "../images/google.png";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGoogleAuth } from "./useGoogleAuth";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 const Register = ({ onRegisterSuccess }) => {
   const { finishLoading } = usePageLoader();
   useEffect(() => { finishLoading(); }, [finishLoading]);
+  usePageMeta(
+    "Create Your Free Anime List — Join AnimeRegistry Today",
+    "Create your free AnimeRegistry account and start tracking anime today. Build your watchlist, log progress, rate shows and import your MyAnimeList library.",
+    { canonical: "https://animeregistry.com/register", ogUrl: "https://animeregistry.com/register", robots: "noindex, follow" }
+  );
   const [step, setStep] = useState("form"); // 'form' | 'otp'
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,7 +71,7 @@ const Register = ({ onRegisterSuccess }) => {
     setMessage("");
     if (!validateForm()) { setIsLoading(false); return; }
     try {
-      const res = await axios.post(`${API}/auth/register`, { email, password });
+      const res = await axios.post(`${API}/auth/register`, { email, password }, { timeout: 12000 });
       setMessage(res.data.message);
       setOtp("");
       setStep("otp");
@@ -85,7 +91,7 @@ const Register = ({ onRegisterSuccess }) => {
     setVerifying(true);
     setMessage("");
     try {
-      const res = await axios.post(`${API}/auth/verify-register`, { email, otp });
+      const res = await axios.post(`${API}/auth/verify-register`, { email, otp }, { timeout: 10000 });
       if (res.data.data?.user) {
         login(res.data.data.user, res.data.data.accessToken, res.data.data.refreshToken);
         if (onRegisterSuccess) onRegisterSuccess(res.data.data.user);
@@ -103,7 +109,7 @@ const Register = ({ onRegisterSuccess }) => {
     if (resendIn > 0 || verifying) return;
     setMessage("");
     try {
-      const res = await axios.post(`${API}/auth/resend-register-otp`, { email });
+      const res = await axios.post(`${API}/auth/resend-register-otp`, { email }, { timeout: 10000 });
       setMessage(res.data.message);
       setResendIn(60);
     } catch (err) {

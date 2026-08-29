@@ -162,6 +162,7 @@ router.get('/:userId', authenticateToken, async (c) => {
     .map(a => ({
       title: a.title, animeId: a.animeId, malId: a.malId, image: a.image, coverImage: a.coverImage,
       episodesWatched: a.episodesWatched, status: a.status, genres: a.genres,
+      addedDate: a.addedDate, updatedAt: a.updatedAt, finishDate: a.finishDate,
     }))
 
   const favorites = (list?.favorites || []).slice(0, 10).map(f => ({

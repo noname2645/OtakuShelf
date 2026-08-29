@@ -11,6 +11,7 @@ import ProfilePageLoader from "./ProfilePageLoader.jsx";
 import { getBadgeImage } from "../badgeImages.js";
 import lockedBadgeImg from "../images/lockedbadge_result.webp";
 import { usePageLoader } from "./PageLoaderContext.jsx";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 const API = import.meta.env.VITE_API_BASE_URL;
 
@@ -254,6 +255,7 @@ const ProfileScreen = () => {
   const [watchLog, setWatchLog] = useState([]);
   const [loading, setLoading] = useState(true);
   const { finishLoading } = usePageLoader();
+  usePageMeta("User Profile — Anime List & Stats | AnimeRegistry", "View anime lists, stats and badges.", { robots: "noindex, nofollow" });
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;

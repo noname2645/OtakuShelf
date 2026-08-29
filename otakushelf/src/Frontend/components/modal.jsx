@@ -4,10 +4,12 @@ import "../Stylesheets/modal.css";
 import RelatedTab from "./relatedsection.jsx";
 import Trailer from "./trailer";
 import { Eye, CheckCircle, Clock, Check } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from "../components/AuthContext.jsx";
 import { useListStatus } from "../components/ListStatusContext.jsx";
 import api from "../api.js";
 import { motion, AnimatePresence } from "framer-motion";
+import { animeUrl, animeSlug } from "../utils/slug.js";
 
 // Performance constants - computed once
 const IS_MOBILE = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
@@ -409,6 +411,7 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
                         <h2 ref={titleRef} title={animeData.title}>
                             {animeData.title}
                         </h2>
+                        <Link to={animeUrl(anime.id || anime.animeId, animeData.title)} onClick={onClose} className="modal-view-page">View full page →</Link>
                     </div>
 
                     {/* Body with image left and info right */}

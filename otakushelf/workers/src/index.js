@@ -14,6 +14,7 @@ import animeRoutes from './routes/anime.js'
 import aiRoutes from './routes/ai.js'
 import badgeRoutes from './routes/badges.js'
 import healthRoutes from './routes/health.js'
+import sitemapRoutes from './routes/sitemap.js'
 
 const app = new Hono()
 
@@ -35,6 +36,7 @@ app.route('/api/anime', animeRoutes)
 app.route('/api/ai', aiRoutes)
 app.route('/api/badges', badgeRoutes)
 app.route('/api', healthRoutes)
+app.route('/sitemaps', sitemapRoutes)
 
 app.get('/healthz', (c) => c.json({ status: 'ok' }))
 app.get('/api/ping', (c) => c.json({ status: 'ok', timestamp: Date.now() }))

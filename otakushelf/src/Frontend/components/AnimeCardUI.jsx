@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import api from '../api.js';
 import { useListStatus } from './ListStatusContext.jsx';
+import { animeUrl, animeSlug } from '../utils/slug.js';
 
 // Import CSS matching the new premium card design rules
 import "../Stylesheets/home.css"; 
@@ -122,19 +124,58 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
         if (onClick) onClick(anime);
     }, [anime, onClick]);
 
-    const handleShare = useCallback((e) => {
+    const [shareToast, setShareToast] = useState(null);
+
+    const copyWithFallback = useCallback(async (text) => {
+        // 1. Modern clipboard API (requires HTTPS + user gesture)
+        if (navigator.clipboard?.writeText) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch {}
+        }
+        // 2. Legacy execCommand fallback — works on insecure contexts & older browsers
+        try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            return ok;
+        } catch {
+            return false;
+        }
+    }, []);
+
+    const handleShare = useCallback(async (e) => {
         e.stopPropagation();
         const displayTitle = typeof anime?.title === 'object'
             ? (anime.title.english || anime.title.romaji || "Anime")
             : (anime?.title || "Anime");
-        const shareUrl = `${window.location.origin}/anime/${anime?.id}`;
-        if (navigator.share) {
-            navigator.share({ title: displayTitle, text: `Check out ${displayTitle} on AnimeRegistry!`, url: shareUrl })
-                .catch(err => console.log('Share canceled'));
-        } else {
-            navigator.clipboard.writeText(shareUrl);
+        const shareUrl = anime?.id ? `${window.location.origin}${animeUrl(anime.id, anime.title)}` : window.location.href;
+        const shareData = { title: displayTitle, text: `Check out ${displayTitle} on AnimeRegistry!`, url: shareUrl };
+
+        // 1. Try native share sheet (mobile / supported desktop)
+        if (navigator.share && ( !navigator.canShare || navigator.canShare(shareData))) {
+            try {
+                await navigator.share(shareData);
+                setShareToast("Shared!");
+                setTimeout(() => setShareToast(null), 1600);
+                return;
+            } catch (err) {
+                // AbortError = user cancelled — don't fall through to copy noise
+                if (err?.name === "AbortError") return;
+            }
         }
-    }, [anime]);
+        // 2. Fallback to clipboard copy with toast feedback
+        const ok = await copyWithFallback(shareUrl);
+        setShareToast(ok ? "Link copied!" : "Copy failed");
+        setTimeout(() => setShareToast(null), 1800);
+    }, [anime, copyWithFallback]);
 
     // Dimensions matching the smaller card layout requirements
     const defaultHeight = isGrid
@@ -327,11 +368,30 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
                     </svg>
                 </button>
                 <div className="footer-separator" />
-                <button className="footer-action-item" onClick={handleShare} title="Share">
+                <Link
+                    to={animeUrl(anime.id, anime.title)}
+                    className="footer-action-item"
+                    onClick={(e)=> e.stopPropagation()}
+                    title="View anime page"
+                    aria-label={`View ${displayTitle} details`}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"><path d="M14 3h7v7"/><path d="M5 12v7a1 1 0 0 0 1 1h7"/><path d="M21 3L10 14"/></svg>
+                </Link>
+                <button className="footer-action-item" onClick={handleShare} title="Share" aria-label={`Share ${displayTitle}`} style={{ position: "relative" }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
                         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                     </svg>
+                    {shareToast && (
+                        <span style={{
+                            position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)",
+                            background: "rgba(15,15,25,0.96)", color: "#fff", fontSize: "11px", fontWeight: 600,
+                            padding: "4px 8px", borderRadius: "6px", whiteSpace: "nowrap", pointerEvents: "none",
+                            border: "1px solid rgba(139,92,246,.3)", zIndex: 10
+                        }}>
+                            {shareToast}
+                        </span>
+                    )}
                 </button>
             </div>
         </Card>

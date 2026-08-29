@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import './App.css';
 
 import Home from "../Frontend/components/home.jsx";
@@ -22,6 +22,13 @@ const NotFound = lazy(() => import("../Frontend/components/NotFound.jsx"));
 const ServerError = lazy(() => import("../Frontend/components/ServerError.jsx"));
 const Offline = lazy(() => import("../Frontend/components/Offline.jsx"));
 const OAuthCallback = lazy(() => import("../Frontend/components/OAuthCallback.jsx"));
+const AnimePage = lazy(() => import("../Frontend/components/AnimePage.jsx"));
+const GenresHub = lazy(() => import("../Frontend/components/GenrePages.jsx").then(m => ({ default: m.GenresHub })));
+const GenrePage = lazy(() => import("../Frontend/components/GenrePages.jsx").then(m => ({ default: m.GenrePage })));
+const StudiosHub = lazy(() => import("../Frontend/components/StudioPages.jsx").then(m => ({ default: m.StudiosHub })));
+const StudioPage = lazy(() => import("../Frontend/components/StudioPages.jsx").then(m => ({ default: m.StudioPage })));
+const SeasonsHub = lazy(() => import("../Frontend/components/SeasonPages.jsx").then(m => ({ default: m.SeasonsHub })));
+const SeasonPage = lazy(() => import("../Frontend/components/SeasonPages.jsx").then(m => ({ default: m.SeasonPage })));
 
 import PrivacyPolicy from "../Frontend/components/PrivacyPage.jsx";
 import About from "../Frontend/components/About.jsx";
@@ -79,7 +86,7 @@ const AppContent = () => {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/home" element={<Home />} />
+      <Route path="/home" element={<Navigate to="/" replace />} />
       <Route path="/list" element={<List />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -96,6 +103,14 @@ const AppContent = () => {
       <Route path="/terms" element={<Terms />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/cookie-policy" element={<CookiePolicy />} />
+      <Route path="/anime/:id/:slug?" element={<AnimePage />} />
+      <Route path="/anime/:id" element={<AnimePage />} />
+      <Route path="/genres" element={<GenresHub />} />
+      <Route path="/genre/:slug" element={<GenrePage />} />
+      <Route path="/studios" element={<StudiosHub />} />
+      <Route path="/studio/:slug" element={<StudioPage />} />
+      <Route path="/seasons" element={<SeasonsHub />} />
+      <Route path="/season/:year/:season" element={<SeasonPage />} />
       <Route path="/500" element={<ServerError />} />
       <Route path="/offline" element={<Offline />} />
       <Route path="*" element={<NotFound />} />

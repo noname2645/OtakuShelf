@@ -4,10 +4,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import "../Stylesheets/login.css";
 import { usePageLoader } from "./PageLoaderContext.jsx";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 const ForgotPassword = () => {
     const { finishLoading } = usePageLoader();
     useEffect(() => { finishLoading(); }, [finishLoading]);
+    usePageMeta("Reset Password — Recover Your Account | AnimeRegistry", "Reset your AnimeRegistry password securely.", { robots: "noindex, nofollow" });
     const navigate = useNavigate();
     const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 

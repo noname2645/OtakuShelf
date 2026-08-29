@@ -18,7 +18,7 @@ export async function sendMail({ from, to, subject, html }, env) {
         subject,
         htmlContent: html,
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(8000),
     })
 
     if (!res.ok) {

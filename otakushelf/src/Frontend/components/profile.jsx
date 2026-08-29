@@ -14,8 +14,14 @@ import ProfilePageLoader from "./ProfilePageLoader.jsx";
 import { getBadgeImage } from "../badgeImages.js";
 import lockedBadgeImg from "../images/lockedbadge_result.webp";
 import { usePageLoader } from "./PageLoaderContext.jsx";
+import usePageMeta from "../hooks/usePageMeta.js";
 
 const ProfilePage = () => {
+  usePageMeta(
+    "My Profile — Anime Stats & Badges | AnimeRegistry",
+    "View your anime statistics, genre breakdown, watch history and earned badges on AnimeRegistry.",
+    { canonical: "https://animeregistry.com/profile", robots: "noindex, nofollow" }
+  );
   const { user, loading: authLoading, updateProfile, checkAuthStatus, updateUserState } = useAuth();
 
   // Profile data
@@ -69,6 +75,7 @@ const ProfilePage = () => {
   const [badgeSort, setBadgeSort]         = useState('rarity-desc');
   const [badgeView, setBadgeView]         = useState('labels');
   const [checkingBadges, setCheckingBadges] = useState(false);
+  const [watchLog, setWatchLog] = useState([]);
   const loadProfileDataRef = useRef(false);
   const loadProfileDataUserIdRef = useRef(null);
   const hasLoadedProfileRef = useRef(false);
@@ -294,6 +301,12 @@ const ProfilePage = () => {
 
     loadProfileData();
     loadAllBadgeDefs();
+    // Fetch aggregated watch log for full-year heatmap (separate from profile payload)
+    if (userId) {
+      api.get(`${API}/api/profile/${userId}/watchLog`).then(r => {
+        if (Array.isArray(r.data?.data)) setWatchLog(r.data.data);
+      }).catch(()=>{});
+    }
   }, [userId, finishLoading]);
 
   const loadProfileData = async () => {
@@ -626,14 +639,23 @@ const ProfilePage = () => {
     }
   };
 
-  const handleShareProfile = () => {
+  const handleShareProfile = async () => {
     const profileUrl = `${window.location.origin}/profile/${user?._id}`;
-    if (navigator.share) {
-      navigator.share({ title: `${profileData?.name}'s Anime Profile`, text: `Check out ${profileData?.name}'s anime profile on AnimeRegistry!`, url: profileUrl });
-    } else {
-      navigator.clipboard.writeText(profileUrl);
-      showToast("Profile link copied to clipboard!");
+    const shareData = { title: `${profileData?.name}'s Anime Profile`, text: `Check out ${profileData?.name}'s anime profile on AnimeRegistry!`, url: profileUrl };
+    if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
+      try { await navigator.share(shareData); return; } catch (e) { if (e?.name === "AbortError") return; }
     }
+    let ok = false;
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(profileUrl); ok = true; } catch {}
+    }
+    if (!ok) {
+      try {
+        const ta = document.createElement("textarea"); ta.value = profileUrl; ta.style.position="fixed"; ta.style.opacity="0";
+        document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); document.body.removeChild(ta);
+      } catch {}
+    }
+    showToast(ok ? "Profile link copied to clipboard!" : "Copy failed — please copy manually: " + profileUrl, ok ? "success" : "error");
   };
 
   // Custom label renderer for pie chart
@@ -653,39 +675,48 @@ const ProfilePage = () => {
     return null;
   };
 
-  // --- Activity Heatmap (client-side derived) ---
+  // --- Activity Heatmap (server-backed + fallback) ---
   const heatmapData = useMemo(() => {
-    // Build a map of date -> count from recentlyWatched
+    // Prefer server-aggregated watchLog (full year, all anime) if available
     const activityMap = {};
-    recentlyWatched.forEach((anime) => {
-      const ts = anime.updatedAt || anime.addedAt || anime.watchedAt;
-      if (ts) {
-        const dateKey = new Date(ts).toISOString().split('T')[0];
-        activityMap[dateKey] = (activityMap[dateKey] || 0) + 1;
-      }
-    });
+    const source = Array.isArray(watchLog) && watchLog.length > 0 ? watchLog : null;
+    if (source) {
+      source.forEach(({ date, count }) => { activityMap[date] = (activityMap[date] || 0) + count; });
+    } else {
+      // Fallback: derive from recentlyWatched (dates now included from backend)
+      recentlyWatched.forEach((anime) => {
+        // Backend uses addedDate/updatedAt/finishDate; be tolerant of casing
+        const ts = anime.updatedAt || anime.addedDate || anime.addedAt || anime.finishDate || anime.watchedAt;
+        if (ts) {
+          const d = new Date(ts);
+          if (!isNaN(d.getTime())) {
+            const dateKey = d.toISOString().split('T')[0];
+            activityMap[dateKey] = (activityMap[dateKey] || 0) + 1;
+          }
+        }
+      });
+    }
 
-    // Build 52-week grid (364 days back from today)
+    // Build 52-week grid aligned to Sunday, ending today (local date)
     const today = new Date();
-    const weeks = [];
-    // Start from the Sunday 52 weeks ago
+    today.setHours(0, 0, 0, 0);
     const startDate = new Date(today);
     startDate.setDate(startDate.getDate() - 363);
-    // Align to Sunday
     startDate.setDate(startDate.getDate() - startDate.getDay());
 
-    let current = new Date(startDate);
-    while (current <= today) {
+    const weeks = [];
+    const current = new Date(startDate);
+    while (current.getTime() <= today.getTime()) {
       const week = [];
       for (let d = 0; d < 7; d++) {
         const dateKey = current.toISOString().split('T')[0];
-        week.push({ date: dateKey, count: activityMap[dateKey] || 0, future: current > today });
+        week.push({ date: dateKey, count: activityMap[dateKey] || 0, future: false });
         current.setDate(current.getDate() + 1);
       }
       weeks.push(week);
     }
     return weeks;
-  }, [recentlyWatched]);
+  }, [recentlyWatched, watchLog]);
 
   const getHeatmapColor = (count) => {
     if (count === 0) return 'rgba(255,255,255,0.05)';

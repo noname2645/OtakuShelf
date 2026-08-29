@@ -31,6 +31,8 @@ function registerOtpEmail(otp) {
 // ── POST /auth/register ──────────────────────────────────────────────────────
 // Step 1 of registration: validate, create a pending account, and email a 6-digit OTP.
 // The account is not usable (cannot log in) until the OTP is confirmed via /auth/verify-register.
+// Perf: hash+DB are on critical path; email is fire-and-forget via waitUntil so
+// register returns in ~200-400ms instead of blocking 1-3s on Brevo.
 router.post('/register', async (c) => {
   const { db, users, env } = setup(c)
   const { email, password } = await c.req.json()
@@ -39,14 +41,14 @@ router.post('/register', async (c) => {
   const normalizedEmail = email.toLowerCase().trim()
   const existing = await users.findByEmail(normalizedEmail)
   if (existing) {
-    // If a registration was started but never OTP-verified, just re-issue the code
     if (existing.securityAction === 'register' && !existing.emailVerified) {
       const otp = generateOtp()
-      const sent = await sendMail({ to: normalizedEmail, subject: '🎉 AnimeRegistry -- Confirm Your Email', html: registerOtpEmail(otp) }, env)
-      if (!sent) return error(c, 'Failed to send the verification code. Please try again.', 500)
       await db.updateOne('users', { _id: db.oid(existing._id) }, {
         $set: { securityOtp: otp, securityOtpExpires: new Date(Date.now() + 10 * 60 * 1000).toISOString(), securityAction: 'register' },
       })
+      const p = sendMail({ to: normalizedEmail, subject: '🎉 AnimeRegistry -- Confirm Your Email', html: registerOtpEmail(otp) }, env)
+      try { c.executionCtx?.waitUntil(p) } catch {}
+      p.catch(() => {})
       return success(c, 'Verification code sent to your email', { email: normalizedEmail, otpSent: true }, 201)
     }
     return error(c, 'An account with this email already exists', 409)
@@ -58,10 +60,6 @@ router.post('/register', async (c) => {
   const otp = generateOtp()
   const otpExpires = new Date(Date.now() + 10 * 60 * 1000).toISOString()
 
-  // Send the email before creating the account so a failed send never leaves a stranded account behind
-  const sent = await sendMail({ to: normalizedEmail, subject: '🎉 AnimeRegistry -- Confirm Your Email', html: registerOtpEmail(otp) }, env)
-  if (!sent) return error(c, 'Failed to send the verification code. Please try again.', 500)
-
   await db.insertOne('users', defaultUserFields({
     email: normalizedEmail,
     providers: [{ type: 'local', hashedPassword: hashedPw }],
@@ -70,6 +68,10 @@ router.post('/register', async (c) => {
     securityOtpExpires: otpExpires,
     securityAction: 'register',
   }))
+
+  const p = sendMail({ to: normalizedEmail, subject: '🎉 AnimeRegistry -- Confirm Your Email', html: registerOtpEmail(otp) }, env)
+  try { c.executionCtx?.waitUntil(p) } catch {}
+  p.catch(() => {})
 
   return success(c, 'Verification code sent to your email', { email: normalizedEmail, otpSent: true }, 201)
 })
@@ -115,19 +117,20 @@ router.post('/resend-register-otp', async (c) => {
   }
 
   const otp = generateOtp()
-  const sent = await sendMail({ to: normalizedEmail, subject: '🎉 AnimeRegistry -- Confirm Your Email', html: registerOtpEmail(otp) }, env)
-  if (!sent) return error(c, 'Failed to send the verification code. Please try again.', 500)
-
   await db.updateOne('users', { _id: db.oid(user._id) }, {
     $set: { securityOtp: otp, securityOtpExpires: new Date(Date.now() + 10 * 60 * 1000).toISOString(), securityAction: 'register' },
   })
+
+  const p = sendMail({ to: normalizedEmail, subject: '🎉 AnimeRegistry -- Confirm Your Email', html: registerOtpEmail(otp) }, env)
+  try { c.executionCtx?.waitUntil(p) } catch {}
+  p.catch(() => {})
 
   return success(c, 'A new verification code has been sent to your email')
 })
 
 // ── POST /auth/login ─────────────────────────────────────────────────────────
 router.post('/login', async (c) => {
-  const { users, env } = setup(c)
+  const { db, users, env } = setup(c)
   const { email, password, mfaCode } = await c.req.json()
   if (!email || !password) return error(c, 'Email and password are required', 400)
 
@@ -140,6 +143,19 @@ router.post('/login', async (c) => {
 
   const valid = await comparePassword(password, localProvider.hashedPassword)
   if (!valid) return error(c, 'Invalid email or password', 401)
+
+  // Opportunistic rehash: migrate old 600k / 100k hashes to 120k in background
+  try {
+    const stored = localProvider.hashedPassword || ""
+    const it = parseInt((stored.split(":")[0] || ""), 10)
+    if (it && it !== 120000) {
+      const { hashPassword: rehashFn } = await import('../services/password.js')
+      const newHash = await rehashFn(password)
+      localProvider.hashedPassword = newHash
+      const p = db.updateOne('users', { _id: db.oid(user._id) }, { $set: { providers: user.providers } })
+      try { c.executionCtx?.waitUntil(p.catch(()=>{})) } catch { p.catch(()=>{}) }
+    }
+  } catch {}
 
   if (user.isMfaEnabled && !mfaCode) {
     return success(c, 'MFA required', { requiresMfa: true }, 200)

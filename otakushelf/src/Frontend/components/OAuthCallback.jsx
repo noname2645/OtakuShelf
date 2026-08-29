@@ -1,9 +1,11 @@
 import React, { useEffect } from 'react';
 import { usePageLoader } from './PageLoaderContext.jsx';
+import usePageMeta from '../hooks/usePageMeta.js';
 
 const OAuthCallback = () => {
   const { finishLoading } = usePageLoader();
   useEffect(() => { finishLoading(); }, [finishLoading]);
+  usePageMeta("Signing In — AnimeRegistry", "Completing sign-in.", { robots: "noindex, nofollow" });
   return (
   <div
     style={{
