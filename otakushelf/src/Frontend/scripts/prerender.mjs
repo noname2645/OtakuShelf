@@ -140,6 +140,13 @@ function breadcrumbJsonLd(canonical, title) {
 
 function patchHtml(base, meta) {
   let html = base;
+  // Google site-names spec: WebSite structured data MUST only appear on homepage.
+  // Strip it from every prerendered inner page so Google doesn't see conflicting signals.
+  if (meta.canonical !== `${SITE_URL}/`) {
+    html = html.replace(/<!-- ── Structured Data: WebSite[^>]*-->[\s\S]*?<script type="application\/ld\+json">[\s\S]*?"@type"\s*:\s*"WebSite"[\s\S]*?<\/script>\s*/g, "");
+    // fallback: if comment was missing, still strip the WebSite JSON-LD block itself
+    html = html.replace(/<script type="application\/ld\+json">[\s\S]*?"@type"\s*:\s*"WebSite"[\s\S]*?<\/script>\s*/g, "");
+  }
   // title
   html = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(meta.title)}</title>`);
   // meta description
