@@ -22,7 +22,6 @@ const NotFound = lazy(() => import("../Frontend/components/NotFound.jsx"));
 const ServerError = lazy(() => import("../Frontend/components/ServerError.jsx"));
 const Offline = lazy(() => import("../Frontend/components/Offline.jsx"));
 const OAuthCallback = lazy(() => import("../Frontend/components/OAuthCallback.jsx"));
-const AnimePage = lazy(() => import("../Frontend/components/AnimePage.jsx"));
 const GenresHub = lazy(() => import("../Frontend/components/GenrePages.jsx").then(m => ({ default: m.GenresHub })));
 const GenrePage = lazy(() => import("../Frontend/components/GenrePages.jsx").then(m => ({ default: m.GenrePage })));
 const StudiosHub = lazy(() => import("../Frontend/components/StudioPages.jsx").then(m => ({ default: m.StudiosHub })));
@@ -103,8 +102,8 @@ const AppContent = () => {
       <Route path="/terms" element={<Terms />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/cookie-policy" element={<CookiePolicy />} />
-      <Route path="/anime/:id/:slug?" element={<AnimePage />} />
-      <Route path="/anime/:id" element={<AnimePage />} />
+      {/* Share deep-link: /anime/:id openings Home with modal, closing redirects to / */}
+      <Route path="/anime/:id/:slug?" element={<Home />} />
       <Route path="/genres" element={<GenresHub />} />
       <Route path="/genre/:slug" element={<GenrePage />} />
       <Route path="/studios" element={<StudiosHub />} />

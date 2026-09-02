@@ -8,7 +8,7 @@ import BottomNavBar from './bottom.jsx';
 import Footer from './footer.jsx';
 import HomeSEOContent from './HomeSEOContent.jsx';
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { usePageLoader } from './PageLoaderContext.jsx';
 import { readCache, writeCache } from '../lib/storage.js';
 import usePageMeta from '../hooks/usePageMeta.js';
@@ -395,6 +395,41 @@ const AnimeHomepage = () => {
     }, [isSearching]);
 
 
+    // ── Deep-link: /anime/:id/:slug?  → open modal, close → redirect to / ──
+    const { id: paramId } = useParams();
+    const location = useLocation();
+    const deepLinkId = useMemo(() => {
+        if (paramId) return paramId;
+        const qp = new URLSearchParams(location.search);
+        return qp.get('anime') || qp.get('animeId') || null;
+    }, [paramId, location.search]);
+
+    useEffect(() => {
+        if (!deepLinkId) return;
+        const currentId = selectedAnime?.id ? String(selectedAnime.id) : null;
+        if (currentId === String(deepLinkId)) return;
+        let cancelled = false;
+        const fetchDeepLink = async () => {
+            try {
+                const res = await axios.get(`${API}/api/anime/anime/${deepLinkId}`, { timeout: 6000 });
+                const data = res.data?.data;
+                if (!cancelled && data?.id) {
+                    const normalized = normalizeGridAnime(data);
+                    if (normalized) {
+                        startTransition(() => {
+                            setSelectedAnime(normalized);
+                            setIsModalOpen(true);
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error("Deep-link anime fetch failed", e?.message);
+            }
+        };
+        fetchDeepLink();
+        return () => { cancelled = true; };
+    }, [deepLinkId, normalizeGridAnime, selectedAnime?.id]);
+
     // Modal Handlers
     const openModal = useCallback((anime) => {
         // startTransition keeps the main thread responsive (better INP) while the
@@ -408,7 +443,10 @@ const AnimeHomepage = () => {
     const closeModal = useCallback(() => {
         setSelectedAnime(null);
         setIsModalOpen(false);
-    }, []);
+        if (deepLinkId) {
+            navigate("/", { replace: true });
+        }
+    }, [deepLinkId, navigate]);
 
     const handleOpenRelatedAnime = useCallback((related) => {
         setSelectedAnime(related);

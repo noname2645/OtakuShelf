@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
 import api from '../api.js';
 import { useListStatus } from './ListStatusContext.jsx';
-import { animeUrl, animeSlug } from '../utils/slug.js';
+import { animeUrl } from '../utils/slug.js';
 
 // Import CSS matching the new premium card design rules
 import "../Stylesheets/home.css"; 
@@ -368,15 +367,6 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
                     </svg>
                 </button>
                 <div className="footer-separator" />
-                <Link
-                    to={animeUrl(anime.id, anime.title)}
-                    className="footer-action-item"
-                    onClick={(e)=> e.stopPropagation()}
-                    title="View anime page"
-                    aria-label={`View ${displayTitle} details`}
-                >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14"><path d="M14 3h7v7"/><path d="M5 12v7a1 1 0 0 0 1 1h7"/><path d="M21 3L10 14"/></svg>
-                </Link>
                 <button className="footer-action-item" onClick={handleShare} title="Share" aria-label={`Share ${displayTitle}`} style={{ position: "relative" }}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
