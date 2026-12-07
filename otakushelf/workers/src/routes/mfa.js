@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { authenticateToken, authorizeUser } from '../middleware/auth.js'
 import { createDb } from '../db/client.js'
 import { createUserDb } from '../db/user.js'
+import { sendMail, buildEmailHtml } from '../services/email.js'
 
 import { success, error } from '../utils/response.js'
 

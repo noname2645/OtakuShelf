@@ -1375,7 +1375,7 @@
 }
 
 .month-group-title-alt span {
-  background: #030712;
+  background: var(--page-background);
   padding: 0 1.5rem;
   position: relative;
   z-index: 2;

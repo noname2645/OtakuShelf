@@ -1,54 +1,10 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: 'Coolvetica';
-  src: url('../Frontend/public/Coolvetica.otf') format('opentype');
-}
-
-@font-face {
-  font-family: 'Misrow';
-  src: url('../Frontend/public/Misrow.ttf') format('truetype');
-}
-
-@font-face {
-  font-family: 'BarberChop';
-  src: url('../Frontend/public/BarberChop.otf') format('opentype');
-}
-
-@font-face {
-  font-family: 'Dynamix';
-  src: url('../Frontend/public/Dynamix.ttf') format('truetype');
-}
-
-@font-face {
-  font-family: 'Ostrichsans';
-  src: url('../Frontend/public/OstrichSans-Heavy.otf') format('opentype');
-}
-
-@font-face {
-  font-family: 'Papernotesb';
-  src: url('../Frontend/public/Papernotes-Bold.otf') format('opentype');
-}
-
-@font-face {
-  font-family: 'Papernotes';
-  src: url('../Frontend/public/Papernotes.ttf') format('opentype');
-}
-
-@font-face {
-  font-family: 'Hoshiko';
-  src: url('../Frontend/public/Hoshiko-Satsuki.ttf') format('truetype');
-}
-
-@font-face {
-  font-family: 'Keepcalm';
-  src: url('../Frontend/public/KeepCalm-Medium.ttf') format('truetype');
-}
-
 /* ============================================
    🌌 GLOBAL COSMIC GLASS UI THEME
    ============================================ */
 :root {
+  --page-background: #000000;
   --primary-gradient: linear-gradient(135deg, #a78bfa 0%, #f472b6 100%);
   --glass-bg: rgba(20, 20, 35, 0.6);
   --glass-border: rgba(255, 255, 255, 0.08);
@@ -62,7 +18,7 @@
 body {
   margin: 0 !important;
   padding: 0 !important;
-  background-color: #030712;
+  background-color: var(--page-background);
   color: var(--text-primary);
   font-family: 'Outfit', sans-serif;
   -webkit-overflow-scrolling: touch;
@@ -72,5 +28,6 @@ body {
 }
 
 html {
+  background-color: var(--page-background);
   /* scroll-behavior: smooth — removed globally to avoid fighting with JS scroll logic */
 }

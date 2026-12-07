@@ -75,7 +75,7 @@ function computeStats(list, user) {
     perfectRatings,
     lowestRatings,
     accountAgeDays,
-    hasGoogleAuth: user.authType === 'google',
+    hasGoogleAuth: (user.providers?.some(p => p.type === 'google')) || user.authType === 'google',
     isMfaEnabled: !!user.isMfaEnabled,
     hasBio,
     hasUsername,

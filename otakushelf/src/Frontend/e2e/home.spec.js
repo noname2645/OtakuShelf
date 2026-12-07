@@ -187,10 +187,8 @@ test.describe('Global list-status memory', () => {
     const narutoCard = page.locator('.anime-card-premium').filter({ hasText: 'Naruto' }).first();
     await expect(narutoCard.locator('.footer-action-item.active.watching')).toBeVisible();
 
-    // Switch to Bob: logout clears the cached map (covered by the logout test),
-    // so a fresh session for Bob starts with an empty map + his own backend list.
+    // Switch the session without manually clearing the previous account?s cache.
     await page.evaluate(() => {
-      localStorage.removeItem('list_status_map');
       localStorage.setItem('user', JSON.stringify({ id: 'user-B', email: 'b@x.com', name: 'Bob' }));
       localStorage.setItem('user_id', 'user-B');
       localStorage.setItem('accessToken', 'tok-B');
@@ -280,4 +278,44 @@ test.describe('Responsive layout', () => {
     await expect(page.locator('.bottom-button-bar')).toBeVisible();
     await expect(page.locator('.nav-item')).toHaveCount(5);
   });
+});
+test('an interrupted search keeps loading until the latest results arrive', async ({ page }) => {
+  await installMocks(page, { searchResults: [ANIME.onePiece] });
+
+  let firstRequested;
+  const firstRequest = new Promise(resolve => { firstRequested = resolve; });
+  let releaseFirst;
+  const firstResponse = new Promise(resolve => { releaseFirst = resolve; });
+  let secondRequested;
+  const secondRequest = new Promise(resolve => { secondRequested = resolve; });
+  let releaseSecond;
+  const secondResponse = new Promise(resolve => { releaseSecond = resolve; });
+
+  await page.route('**/api/anime/search?*', async route => {
+    const query = new URL(route.request().url()).searchParams.get('q');
+    if (query === 'Naruto') {
+      firstRequested();
+      await firstResponse;
+    } else {
+      secondRequested();
+      await secondResponse;
+    }
+    await route.fallback();
+  });
+
+  try {
+    await page.goto('/?q=Naruto');
+    const search = page.getByRole('textbox', { name: 'Search anime' });
+    await expect(search).toHaveValue('Naruto');
+    await firstRequest;
+    await search.fill('One Piece');
+    await secondRequest;
+    await expect(page.getByText('Searching...')).toBeVisible();
+    await expect(page.getByText('No results found')).toHaveCount(0);
+    releaseSecond();
+    await expect(page.locator('.anime-grid .premium-main-title')).toHaveText('One Piece');
+  } finally {
+    releaseFirst();
+    releaseSecond();
+  }
 });

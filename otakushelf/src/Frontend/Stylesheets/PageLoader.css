@@ -13,7 +13,7 @@
     align-items: center;
     justify-content: center;
     pointer-events: all;
-    background: #030712;
+    background: var(--page-background);
     /* Compositing on GPU */
     will-change: opacity;
     transform: translateZ(0);
@@ -26,7 +26,7 @@
 
 @keyframes loader-fadeout {
     0%   { opacity: 1; }
-    100% { opacity: 0; pointer-events: none; }
+    100% { opacity: 0; }
 }
 
 /* ── Curtain panels ──────────────────────────────────────────────── */
@@ -80,16 +80,16 @@
 @keyframes curtain-enter-left  { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 @keyframes curtain-enter-right { from { transform: translateX(100%);  } to { transform: translateX(0); } }
 
-/* Reveal: panels fly apart (Duration: 0.5s, delay-free for symmetry) */
-.page-loader.phase-reveal .curtain-left {
+/* The curtains open as the overlay and logo fade into the ready homepage. */
+.page-loader.phase-exit .curtain-left {
     animation: curtain-split-left 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-.page-loader.phase-reveal .curtain-right {
+.page-loader.phase-exit .curtain-right {
     animation: curtain-split-right 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes curtain-split-left  { to { transform: translateX(-105%); } }
-@keyframes curtain-split-right { to { transform: translateX(105%);  } }
+@keyframes curtain-split-left  { from { transform: translateX(0); } to { transform: translateX(-105%); } }
+@keyframes curtain-split-right { from { transform: translateX(0); } to { transform: translateX(105%); } }
 
 
 /* ── Center Logo ─────────────────────────────────────────────────── */
@@ -110,7 +110,7 @@
 }
 
 /* Center content fades out in sync with curtain split (Duration: 0.45s) */
-.page-loader.phase-reveal .loader-center {
+.page-loader.phase-exit .loader-center {
     animation: center-exit 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -146,4 +146,16 @@
 /* ── Mobile tweaks ───────────────────────────────────────────────── */
 @media (max-width: 480px) {
     .loader-logo-icon { width: 46px; }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+    .page-loader.phase-enter :is(.curtain, .loader-center, .loader-logo-icon),
+    .page-loader.phase-exit :is(.curtain, .loader-center, .loader-logo-icon) {
+        animation: none;
+    }
+
+    .page-loader.phase-exit {
+        animation-duration: 1ms;
+    }
 }

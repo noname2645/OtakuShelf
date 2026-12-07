@@ -26,8 +26,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'motion': ['framer-motion'],
+          'react-vendor': ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom'],
           'http': ['axios'],
         },
       },

@@ -164,7 +164,7 @@ const ProfileDropdown = ({ onOpenSettings }) => {
   );
 };
 
-export const Header = ({ showSearch = true, onSearchChange, customAction, hideSearchOnMobile = false }) => {
+export const Header = ({ showSearch = true, onSearchChange, searchValue, customAction, hideSearchOnMobile = false }) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -222,6 +222,8 @@ export const Header = ({ showSearch = true, onSearchChange, customAction, hideSe
               <img src={Search} alt="Search" className="search-icon" />
               <input
                 placeholder="Search anime..."
+                aria-label="Search anime"
+                value={searchValue}
                 id="input"
                 className="input"
                 type="text"

@@ -132,7 +132,7 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
         if (!anime) {
             return {
                 title: "Untitled",
-                image: "/placeholder-anime.jpg",
+                image: null,
                 trailerVideoId: null,
                 genres: [],
                 score: null,
@@ -157,13 +157,7 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
         }
 
         // Fast image extraction
-        let image = "/placeholder-anime.jpg";
-        if (src.coverImage) {
-            image = src.coverImage.extraLarge || src.coverImage.large || src.coverImage.medium || image;
-        }
-        if (!image || image === "/placeholder-anime.jpg") {
-            image = src.bannerImage || image;
-        }
+        const image = src.coverImage?.extraLarge || src.coverImage?.large || src.coverImage?.medium || src.bannerImage || null;
 
         // Fast genre extraction
         let genres = [];
@@ -355,7 +349,7 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
                     animeId: anime.id?.toString() || anime.animeId || '',
                     title: animeData.title,
                     malId: anime.idMal?.toString() || anime.malId || '',
-                    image: animeData.image,
+                    image: animeData.image || "",
                     totalEpisodes: anime.episodes || anime.episodeCount || (typeof animeData.episodes === 'number' ? animeData.episodes : 0),
                     genres: Array.isArray(anime.genres) ? anime.genres : [],
                     userRating: 0,
@@ -395,7 +389,8 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
                     <div
                         className="modal-background"
                         style={{
-                            backgroundImage: `url(${anime?.bannerImage || animeData.image})`,
+                            backgroundImage: anime?.bannerImage || animeData.image
+                                ? `url(${anime?.bannerImage || animeData.image})` : undefined,
                         }}
                     ></div>
 
@@ -416,8 +411,12 @@ const Modal = ({ isOpen, onClose, anime, onOpenAnime }) => {
                         <div className="modal-image-wrapper">
                             <div className="image-container">
                                 <img
-                                    src={animeData.image}
-                                    alt={animeData.title}
+                                    key={animeData.image}
+                                    src={animeData.image || "/icon-192.png"}
+                                    alt={animeData.image ? animeData.title : ""}
+                                    onError={({ currentTarget: image }) => {
+                                        if (image.getAttribute("src") !== "/icon-192.png") image.src = "/icon-192.png";
+                                    }}
                                     loading="lazy"
                                     decoding="async"
                                 />

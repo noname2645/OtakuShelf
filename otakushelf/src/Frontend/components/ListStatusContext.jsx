@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api.js';
 import { useAuth } from './AuthContext.jsx';
 
@@ -12,6 +12,8 @@ export const useListStatus = () => {
 
 // LocalStorage key for the global status map
 const STORAGE_KEY = 'list_status_map';
+const OWNER_KEY = 'list_status_map_owner';
+const EMPTY_STATUS_MAP = {};
 
 // Statuses we track globally
 const CATEGORIES = ['watching', 'completed', 'planned', 'dropped'];
@@ -31,17 +33,18 @@ const getTitle = (anime) => {
 };
 
 export const ListStatusProvider = ({ children }) => {
-  const { user } = useAuth();
-  const userId = user?.id || user?._id;
+  const { user, loading } = useAuth();
+  const userId = user ? String(user.id || user._id || '') : '';
 
   // Global map with namespaced keys so one anime can match by id, malId, or title:
   //   `id:<animeId>`  -> status
   //   `mal:<malId>`   -> status
   //   `title:<title>` -> status
-  const [statusMap, setStatusMap] = useState(() => {
+  const [cache, setCache] = useState(() => {
     try {
+      const owner = localStorage.getItem(OWNER_KEY);
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
+      if (owner && saved) {
         const parsed = JSON.parse(saved) || {};
         // Migrate old plain `animeId -> status` keys to the namespaced format
         const migrated = {};
@@ -52,28 +55,35 @@ export const ListStatusProvider = ({ children }) => {
             migrated[`id:${k}`] = v;
           }
         });
-        return migrated;
+        return { owner, statuses: migrated };
       }
     } catch { /* ignore */ }
-    return {};
+    return { owner: '', statuses: EMPTY_STATUS_MAP };
   });
-  const loadedRef = useRef(false);
-  const hadUserRef = useRef(Boolean(userId));
 
-  // Persist the map to localStorage whenever it changes
+  const statusMap = userId && userId === cache.owner ? cache.statuses : EMPTY_STATUS_MAP;
+
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(statusMap)); } catch { /* ignore */ }
-  }, [statusMap]);
+    if (loading) return;
+    try {
+      if (userId && userId === cache.owner) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cache.statuses));
+        localStorage.setItem(OWNER_KEY, userId);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(OWNER_KEY);
+      }
+    } catch { /* storage is optional */ }
+  }, [cache, loading, userId]);
 
-  // Load the full list from the backend once per login and merge into the map
   useEffect(() => {
     if (!userId) return;
-    if (loadedRef.current) return;
-    loadedRef.current = true;
+    const controller = new AbortController();
 
     (async () => {
       try {
-        const res = await api.get(`/api/list/${userId}`);
+        const res = await api.get(`/api/list/${userId}`, { signal: controller.signal });
+        if (controller.signal.aborted) return;
         const list = res.data.data;
         const next = {};
         CATEGORIES.forEach(cat => {
@@ -83,24 +93,16 @@ export const ListStatusProvider = ({ children }) => {
             if (item.title) next[`title:${normalizeTitle(item.title)}`] = cat;
           });
         });
-        setStatusMap(prev => ({ ...prev, ...next }));
+        setCache(previous => ({
+          owner: userId,
+          statuses: { ...(previous.owner === userId ? previous.statuses : {}), ...next },
+        }));
       } catch (err) {
-        console.log('List sync failed (using cached statuses):', err?.message);
+        if (!controller.signal.aborted) console.log('List sync failed (using cached statuses):', err?.message);
       }
     })();
-  }, [userId]);
 
-  // Reset the map on logout (not on initial mount, when userId is briefly undefined)
-  useEffect(() => {
-    if (userId) {
-      hadUserRef.current = true;
-      return;
-    }
-    if (hadUserRef.current) {
-      hadUserRef.current = false;
-      loadedRef.current = false;
-      setStatusMap({});
-    }
+    return () => controller.abort();
   }, [userId]);
 
   // Get the status for an anime. Accepts either an anime object (preferred) or a
@@ -136,7 +138,7 @@ export const ListStatusProvider = ({ children }) => {
   // Set the status for an anime (pass null to remove it from lists).
   // Accepts either an anime object (preferred) or a raw id.
   const setStatus = useCallback((anime, status) => {
-    if (!anime) return;
+    if (!anime || !userId) return;
 
     // Collect every key that identifies this anime so we can clear them all on removal
     let keys = [];
@@ -151,8 +153,8 @@ export const ListStatusProvider = ({ children }) => {
       if (title) keys.push(`title:${normalizeTitle(title)}`);
     }
 
-    setStatusMap(prev => {
-      const next = { ...prev };
+    setCache(previous => {
+      const next = previous.owner === userId ? { ...previous.statuses } : {};
       if (status) {
         // Only write the primary id key; the backend refresh fills in the rest
         const primary = keys.find(k => k.startsWith('id:')) || keys[0];
@@ -162,9 +164,9 @@ export const ListStatusProvider = ({ children }) => {
       } else {
         keys.forEach(k => delete next[k]);
       }
-      return next;
+      return { owner: userId, statuses: next };
     });
-  }, []);
+  }, [userId]);
 
   const value = useMemo(() => ({
     statusMap,

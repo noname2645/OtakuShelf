@@ -14,7 +14,7 @@
   position: relative;
   overflow: hidden;
   font-family: 'Outfit', sans-serif;
-  background: #0d0f1a;
+  background: var(--page-background);
 }
 
 /* ---- Background orbs ---- */

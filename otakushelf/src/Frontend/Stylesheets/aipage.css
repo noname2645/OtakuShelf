@@ -4,7 +4,7 @@
 /* ── Root ─────────────────────────────────────────────── */
 .ai-page-root {
   min-height: 100vh;
-  background: #030712;
+  background: var(--page-background);
   position: relative;
   overflow: hidden;
 }

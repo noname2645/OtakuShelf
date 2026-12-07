@@ -3,7 +3,7 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, #0a0f1e 0%, #161b2e 100%);
+  background: var(--page-background);
 }
 
 .ppl-skel {

@@ -62,7 +62,7 @@ test.describe('Authentication flows', () => {
     await page.locator('#email').fill('new@animeregistry.dev');
     await page.locator('#password').fill('short1!');
     await page.locator('#confirmPassword').fill('short1!');
-    await page.locator('.btn-primary').click();
+    await page.locator('.login-btn-primary').click();
 
     await expect(page.locator('.message-error')).toContainText('at least 8 characters');
   });
@@ -75,6 +75,17 @@ test.describe('Authentication flows', () => {
         status: 201,
         json: {
           success: true,
+          message: 'Verification code sent to your email',
+          data: { email: 'new@animeregistry.dev', otpSent: true },
+        },
+      })
+    );
+
+    await page.route(`${API}/auth/verify-register`, (route) =>
+      route.fulfill({
+        status: 200,
+        json: {
+          success: true,
           message: 'Registration successful',
           data: { user: TEST_USER, accessToken: 'tok', refreshToken: 'ref' },
         },
@@ -85,7 +96,10 @@ test.describe('Authentication flows', () => {
     await page.locator('#email').fill('new@animeregistry.dev');
     await page.locator('#password').fill('Password1!');
     await page.locator('#confirmPassword').fill('Password1!');
-    await page.locator('.btn-primary').click();
+    await page.locator('.login-btn-primary').click();
+
+    await page.locator('.otp-input').fill('123456');
+    await page.locator('.login-btn-primary').click();
 
     await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
   });

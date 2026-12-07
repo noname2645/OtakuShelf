@@ -6,6 +6,8 @@ import '../Stylesheets/TrailerHero.css';
 
 // API base URL
 const API = import.meta.env.VITE_API_BASE_URL;
+const YOUTUBE_API_URL = 'https://www.youtube.com/iframe_api';
+const PLAYER_TIMEOUT = 6000;
 
 // TrailerHero Component
 const TrailerHero = ({ onOpenModal }) => {
@@ -13,7 +15,7 @@ const TrailerHero = ({ onOpenModal }) => {
     const heroRef = useRef(null);
     const { getPreferredTitle, shouldAutoplay, shouldBlurNSFW } = useAnimePreferences();
     const [isMuted, setIsMuted] = useState(true);
-    const [hasUserInteracted, setHasUserInteracted] = useState(false);
+    const [requestedTrailerId, setRequestedTrailerId] = useState(null);
     const [isPlayerReady, setIsPlayerReady] = useState(false);
     const [playerError, setPlayerError] = useState(false);
     const [retryCount, setRetryCount] = useState(0);
@@ -35,6 +37,11 @@ const TrailerHero = ({ onOpenModal }) => {
     const [isTouchDevice, setIsTouchDevice] = useState(false);
     const [safeAreaTop, setSafeAreaTop] = useState('0px');
     const [safeAreaBottom, setSafeAreaBottom] = useState('0px');
+
+    const autoplayTrailers = shouldAutoplay();
+    const hasRequestedTrailer = requestedTrailerId !== null && requestedTrailerId === announcements[currentAnime]?.id;
+    const preferArtwork = isMobile || isTablet || isTouchDevice;
+    const shouldLoadPlayer = hasRequestedTrailer || (!preferArtwork && autoplayTrailers);
 
     // Detect touch-only devices (mobile/tablet) - used for trailer fallback logic
     useEffect(() => {
@@ -62,7 +69,8 @@ const TrailerHero = ({ onOpenModal }) => {
     // YouTube player refs
     const playerRef = useRef(null);
     const youtubeContainerRef = useRef(null);
-    const isYouTubeAPILoaded = useRef(false);
+    const playerTimeoutRef = useRef(null);
+
 
     // Detect mobile and safe areas
     useEffect(() => {
@@ -146,6 +154,8 @@ const TrailerHero = ({ onOpenModal }) => {
 
     // Safe player cleanup
     const cleanupPlayer = () => {
+        clearTimeout(playerTimeoutRef.current);
+        window.onYouTubeIframeAPIReady = null;
         if (playerRef.current && typeof playerRef.current.destroy === 'function') {
             try {
                 playerRef.current.destroy();
@@ -170,26 +180,38 @@ const TrailerHero = ({ onOpenModal }) => {
 
         cleanupPlayer();
 
-        if (!window.YT) {
-            if (!isYouTubeAPILoaded.current) {
-                const tag = document.createElement('script');
-                tag.src = 'https://www.youtube.com/iframe_api';
-                const firstScriptTag = document.getElementsByTagName('script')[0];
-                firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-                isYouTubeAPILoaded.current = true;
+        const fail = () => {
+            cleanupPlayer();
+            setPlayerError(true);
+        };
+        playerTimeoutRef.current = setTimeout(() => {
+            if (!window.YT?.Player) {
+                document.querySelector(`script[src="${YOUTUBE_API_URL}"]`)?.remove();
             }
+            fail();
+        }, PLAYER_TIMEOUT);
 
-            window.onYouTubeIframeAPIReady = () => {
-                createYouTubePlayer(videoId);
-            };
-        } else {
+        if (window.YT?.Player) {
             createYouTubePlayer(videoId);
+            return;
         }
+
+        const onReady = () => createYouTubePlayer(videoId);
+        window.onYouTubeIframeAPIReady = onReady;
+        if (document.querySelector(`script[src="${YOUTUBE_API_URL}"]`)) return;
+
+        const script = document.createElement('script');
+        script.src = YOUTUBE_API_URL;
+        script.onerror = () => {
+            script.remove();
+            if (window.onYouTubeIframeAPIReady === onReady) fail();
+        };
+        document.head.appendChild(script);
     };
 
     // Create YouTube player instance
     const createYouTubePlayer = (videoId) => {
-        if (!youtubeContainerRef.current || !window.YT) {
+        if (!youtubeContainerRef.current || !window.YT?.Player) {
             setPlayerError(true);
             return;
         }
@@ -197,7 +219,7 @@ const TrailerHero = ({ onOpenModal }) => {
         try {
             // Mobile-specific player vars
             const playerVars = {
-                autoplay: shouldAutoplay() ? 1 : 0,
+                autoplay: autoplayTrailers || hasRequestedTrailer ? 1 : 0,
                 mute: 1,
                 loop: 1,
                 controls: 0,
@@ -218,53 +240,50 @@ const TrailerHero = ({ onOpenModal }) => {
                 playerVars.vq = 'hd720';
             }
 
-            playerRef.current = new window.YT.Player(youtubeContainerRef.current, {
+            const mount = document.createElement('div');
+            youtubeContainerRef.current.replaceChildren(mount);
+            playerRef.current = new window.YT.Player(mount, {
                 height: '100%',
                 width: '100%',
                 videoId: videoId,
                 playerVars: playerVars,
                 events: {
                     onReady: (event) => {
-                        // console.log('YouTube player ready');
+                        if (event.target !== playerRef.current) return;
+                        clearTimeout(playerTimeoutRef.current);
                         setIsPlayerReady(true);
                         setPlayerError(false);
-                        try {
-                            const quality = isMobile ? 'hd720' : 'hd1080';
-                            event.target.setPlaybackQuality(quality);
-
-                            if (hasUserInteracted) {
-                                event.target.playVideo();
-                            }
-                        } catch (error) {
-                            console.log('Error starting video:', error);
-                        }
+                        if (hasRequestedTrailer) event.target.playVideo();
                     },
                     onError: (event) => {
+                        if (event.target !== playerRef.current) return;
+                        clearTimeout(playerTimeoutRef.current);
                         console.error('YouTube Player Error:', event.data);
                         setIsPlayerReady(false);
                         setPlayerError(true);
                     },
                     onStateChange: (event) => {
-                        if (event.data === window.YT.PlayerState.ENDED) {
+                        if (event.target === playerRef.current && event.data === window.YT.PlayerState.ENDED) {
                             event.target.playVideo();
                         }
                     }
                 }
             });
         } catch (error) {
+            clearTimeout(playerTimeoutRef.current);
             console.error('Error creating YouTube player:', error);
             setPlayerError(true);
         }
     };
 
     useEffect(() => {
-        if (playerError && retryCount < 2) {
+        if (playerError && retryCount < 2 && shouldLoadPlayer) {
             const timer = setTimeout(() => {
                 setRetryCount(prev => prev + 1);
                 setPlayerError(false);
 
                 const currentAnimeData = announcements[currentAnime];
-                const videoId = getVideoId(currentAnimeData);
+                const videoId = currentAnimeData && getVideoId(currentAnimeData);
 
                 if (videoId) {
                     initializePlayer(videoId);
@@ -273,26 +292,7 @@ const TrailerHero = ({ onOpenModal }) => {
 
             return () => clearTimeout(timer);
         }
-    }, [playerError, retryCount, currentAnime, announcements]);
-
-    // Track user interaction for autoplay permission
-    useEffect(() => {
-        const handleInteraction = () => {
-            setHasUserInteracted(true);
-        };
-
-        const events = ['click', 'touchstart', 'scroll', 'keydown', 'mouseover'];
-
-        events.forEach(event => {
-            document.addEventListener(event, handleInteraction, { once: true, passive: true });
-        });
-
-        return () => {
-            events.forEach(event => {
-                document.removeEventListener(event, handleInteraction);
-            });
-        };
-    }, []);
+    }, [playerError, retryCount, currentAnime, announcements, isMobile, shouldLoadPlayer, autoplayTrailers, hasRequestedTrailer]);
 
     const toggleMute = (e) => {
         e.stopPropagation();
@@ -406,11 +406,11 @@ const TrailerHero = ({ onOpenModal }) => {
 
     // Handle scroll effect for fade — use rAF + direct DOM mutation to avoid React re-render on every scroll tick
     useEffect(() => {
-        const heroEl = heroRef.current;
         const handleScroll = () => {
             if (rafScrollRef.current) return; // already queued
             rafScrollRef.current = requestAnimationFrame(() => {
                 rafScrollRef.current = null;
+                const heroEl = heroRef.current;
                 const scrollTop = window.pageYOffset;
                 const heroHeight = heroEl?.offsetHeight || 600;
                 const fadeStart = heroHeight * 0.3;
@@ -433,7 +433,8 @@ const TrailerHero = ({ onOpenModal }) => {
 
     // Main effect for auto-advance and player management
     useEffect(() => {
-        let heroIntervalId;
+        let playerTimer;
+        let image;
 
         const currentAnimeData = announcements[currentAnime];
         if (!currentAnimeData) return;
@@ -441,6 +442,7 @@ const TrailerHero = ({ onOpenModal }) => {
         // Reset player error and retry count when switching anime
         setPlayerError(false);
         setRetryCount(0);
+        setIsMuted(true);
         const videoId = getVideoId(currentAnimeData);
         const currentAnimeHasTrailer = hasTrailer(currentAnimeData);
 
@@ -450,11 +452,8 @@ const TrailerHero = ({ onOpenModal }) => {
         }
 
         if (currentAnimeHasTrailer && videoId) {
-            if (shouldUseVideoFallback()) {
-                cleanupPlayer();
-                setPlayerError(true);
-            } else {
-                setTimeout(() => {
+            if (shouldLoadPlayer) {
+                playerTimer = setTimeout(() => {
                     initializePlayer(videoId);
                 }, 100);
             }
@@ -466,16 +465,16 @@ const TrailerHero = ({ onOpenModal }) => {
         // Pre-load the fallback image and only swap the URL after it has finished loading to prevent blinking
         const imgUrl = getHeroImage(currentAnimeData);
         if (imgUrl) {
-            const img = new Image();
-            img.onload = () => {
+            image = new Image();
+            image.onload = () => {
                 setFallbackImageUrl(imgUrl);
                 setFallbackImageLoaded(true);
             };
-            img.onerror = () => {
-                setFallbackImageUrl(imgUrl);
-                setFallbackImageLoaded(true);
+            image.onerror = () => {
+                setFallbackImageUrl('');
+                setFallbackImageLoaded(false);
             };
-            img.src = imgUrl;
+            image.src = imgUrl;
         } else {
             setFallbackImageUrl('');
             setFallbackImageLoaded(false);
@@ -485,37 +484,14 @@ const TrailerHero = ({ onOpenModal }) => {
         startAutoScroll();
 
         return () => {
-            if (heroIntervalId) {
-                clearInterval(heroIntervalId);
-            }
-            if (autoScrollRef.current) {
-                clearInterval(autoScrollRef.current);
-            }
-        };
-    }, [currentAnime, announcements, hasUserInteracted]);
-
-    // Cleanup effect
-    useEffect(() => {
-        return () => {
+            clearTimeout(playerTimer);
+            if (image) image.onload = image.onerror = null;
             cleanupPlayer();
             if (autoScrollRef.current) {
                 clearInterval(autoScrollRef.current);
             }
-            window.onYouTubeIframeAPIReady = null;
         };
-    }, []);
-
-    // Retry autoplay when user interacts
-    useEffect(() => {
-        if (hasUserInteracted && playerRef.current && isPlayerReady && !shouldUseVideoFallback()) {
-            try {
-                playerRef.current.mute();
-                playerRef.current.playVideo();
-            } catch (error) {
-                console.error('Error starting video after interaction:', error);
-            }
-        }
-    }, [hasUserInteracted, isPlayerReady, isMobile, isTablet, isTouchDevice]);
+    }, [currentAnime, announcements, autoplayTrailers, hasRequestedTrailer, shouldLoadPlayer, isMobile, preferArtwork]);
 
     // Mobile-optimized helper functions
     const formatGenres = (genres) => {
@@ -551,11 +527,10 @@ const TrailerHero = ({ onOpenModal }) => {
         }
     };
 
-    const shouldUseVideoFallback = () => isMobile || isTablet || isTouchDevice;
 
     const getHeroImage = (anime) => {
         if (!anime) return '';
-        if (shouldUseVideoFallback()) {
+        if (preferArtwork) {
             return anime.coverImage?.extraLarge || anime.coverImage?.large || anime.coverImage?.medium || anime.bannerImage || '';
         }
         return anime.bannerImage || anime.coverImage?.extraLarge || anime.coverImage?.large || '';
@@ -602,7 +577,7 @@ const TrailerHero = ({ onOpenModal }) => {
     }
 
     const currentAnimeHasTrailer = hasTrailer(currentAnimeData);
-    const useImageFallback = shouldUseVideoFallback();
+    const useImageFallback = !shouldLoadPlayer;
     const showNavigationArrows = announcements.length > 1;
 
     return (
@@ -624,7 +599,7 @@ const TrailerHero = ({ onOpenModal }) => {
 
                 {/* Fallback Image — always in DOM, fade controlled by CSS class */}
                 <div
-                    className={`fallback-image${fallbackImageLoaded && (playerError || !currentAnimeHasTrailer || useImageFallback) ? ' visible' : ''}`}
+                    className={`fallback-image${fallbackImageLoaded && (!isPlayerReady || playerError || !currentAnimeHasTrailer || useImageFallback) ? ' visible' : ''}`}
                     style={{
                         backgroundImage: fallbackImageUrl ? `url(${fallbackImageUrl})` : 'none',
                         backgroundSize: 'cover',
@@ -633,18 +608,18 @@ const TrailerHero = ({ onOpenModal }) => {
                 />
 
                 {/* User Interaction Prompt */}
-                {currentAnimeHasTrailer && !hasUserInteracted && !playerError && !useImageFallback && (
-                    <div
+                {currentAnimeHasTrailer && !hasRequestedTrailer && !isPlayerReady && !playerError && (
+                    <button type="button"
                         className="user-interaction-prompt"
-                        onClick={() => setHasUserInteracted(true)}
+                        onClick={() => setRequestedTrailerId(currentAnimeData.id)}
                         style={{ fontSize: isMobile ? '0.9rem' : '1.1rem' }}
                     >
-                        {isMobile ? 'Tap to play video' : 'Click anywhere to enable video'}
-                    </div>
+                        Play trailer
+                    </button>
                 )}
 
                 {/* No Trailer Indicator */}
-                {!currentAnimeHasTrailer && !useImageFallback && (
+                {!currentAnimeHasTrailer && !preferArtwork && (
                     <div
                         className="no-trailer-indicator"
                         style={{

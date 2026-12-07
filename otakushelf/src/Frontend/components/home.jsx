@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, startTransition } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, startTransition, lazy, Suspense } from 'react';
 import "../Stylesheets/home.css";
 import axios from "axios";
-import Modal from "../components/modal.jsx";
 import TrailerHero from './TrailerHero.jsx';
 import { Header } from '../components/header.jsx';
 import BottomNavBar from './bottom.jsx';
@@ -12,6 +11,8 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { usePageLoader } from './PageLoaderContext.jsx';
 import { readCache, writeCache } from '../lib/storage.js';
 import usePageMeta from '../hooks/usePageMeta.js';
+
+const Modal = lazy(() => import('./modal.jsx'));
 
 // API base URL
 const API = import.meta.env.VITE_API_BASE_URL;
@@ -169,6 +170,7 @@ AnimeSection.displayName = 'AnimeSection';
 const AnimeHomepage = () => {
     const navigate = useNavigate();
     const { finishLoading } = usePageLoader();
+    const location = useLocation();
     usePageMeta(
       "AnimeRegistry — Anime List & Tracker | Watchlist, Ratings, Stats",
       "Create your free anime list and track every series you watch. Rate anime, write reviews, earn badges, and import your MyAnimeList library today.",
@@ -197,6 +199,7 @@ const AnimeHomepage = () => {
     });
     const [searchResults, setSearchResults] = useState([]);
     const [searchLoading, setSearchLoading] = useState(false);
+    const [searchFailed, setSearchFailed] = useState(false);
     const [isSearching, setIsSearching] = useState(false);
 
     // Modal State
@@ -205,7 +208,6 @@ const AnimeHomepage = () => {
     const [isMobile, setIsMobile] = useState(false);
     const [isComputer, setIsComputer] = useState(true);
 
-    const controllerRef = useRef(null);
     const searchResultsRef = useRef(null);
 
     // Helpers
@@ -260,7 +262,6 @@ const AnimeHomepage = () => {
       if (loadRef.current) return;
       loadRef.current = true;
 
-      let staleCacheRestored = false;
       const controller = new AbortController();
 
       const loadWrapper = async () => {
@@ -277,12 +278,10 @@ const AnimeHomepage = () => {
           if (staleCache && hasSectionsContent(staleCache)) {
               setSections(staleCache);
               setLoading(false);
-              staleCacheRestored = true;
           }
 
           // 3. API worker (MAL-backed). On success we're done — no browser
           //    fallback is needed because the Client ID lives server-side.
-          let backendOk = false;
           try {
               const response = await axios.get(`${API}/api/anime/anime-sections`, { timeout: 6000, signal: controller.signal });
               const data = response.data.data;
@@ -290,13 +289,12 @@ const AnimeHomepage = () => {
                   const newSections = normalizeSections(data);
                   setSections(newSections);
                   writeCache(CACHE_KEY, newSections);
-                  backendOk = true;
               }
           } catch (err) {
               if (err.name !== 'CanceledError') console.error("Backend fetch:", err.message);
           }
 
-          if (!backendOk && !staleCacheRestored) setLoading(false);
+          if (!controller.signal.aborted) setLoading(false);
       };
 
       loadWrapper();
@@ -309,14 +307,8 @@ const AnimeHomepage = () => {
 
     // Tell the global loader the page is ready
     useEffect(() => {
-        if (!loading) {
-            requestAnimationFrame(() => {
-                requestAnimationFrame(() => {
-                    finishLoading();
-                });
-            });
-        }
-    }, [loading, finishLoading]);
+        if (!loading) finishLoading();
+    }, [loading, finishLoading, location.pathname]);
 
     // Check Mobile — use same singleton listener as AnimeCardUI (no extra window listener)
     useEffect(() => {
@@ -344,36 +336,42 @@ const AnimeHomepage = () => {
     // Search Logic — goes through the API worker (MAL-backed). The Client ID
     // stays on the backend, so the browser never talks to MAL directly.
     useEffect(() => {
-        if (!searchQuery.trim()) {
+        const query = searchQuery.trim();
+        setSearchFailed(false);
+        setSearchResults([]);
+        if (!query) {
             setIsSearching(false);
-            setSearchResults([]);
+            setSearchLoading(false);
             return;
         }
 
         setSearchLoading(true);
         setIsSearching(true);
 
-        if (controllerRef.current) controllerRef.current.abort();
-        controllerRef.current = new AbortController();
+        const controller = new AbortController();
 
         const searchTimer = setTimeout(async () => {
             try {
                 const res = await axios.get(`${API}/api/anime/search`, {
-                    params: { q: searchQuery.trim(), limit: 20 },
-                    signal: controllerRef.current.signal,
+                    params: { q: query, limit: 20 },
+                    signal: controller.signal,
+                    timeout: 8000,
                 });
                 const media = res.data?.data || [];
-                setSearchResults(media.map(normalizeGridAnime).filter(Boolean));
+                if (!controller.signal.aborted) setSearchResults(media.map(normalizeGridAnime).filter(Boolean));
             } catch (err) {
-                if (!axios.isCancel(err)) console.error("Search error", err);
+                if (!controller.signal.aborted) {
+                    setSearchFailed(true);
+                    console.error("Search error", err);
+                }
             } finally {
-                setSearchLoading(false);
+                if (!controller.signal.aborted) setSearchLoading(false);
             }
         }, 500);
 
         return () => {
             clearTimeout(searchTimer);
-            if (controllerRef.current) controllerRef.current.abort();
+            controller.abort();
         };
     }, [searchQuery, normalizeGridAnime]);
 
@@ -384,7 +382,9 @@ const AnimeHomepage = () => {
         const trimmed = searchQuery.trim();
         if (trimmed) url.searchParams.set('q', trimmed);
         else url.searchParams.delete('q');
-        window.history.replaceState(null, '', url.toString());
+        if (url.href !== window.location.href) {
+            window.history.replaceState(window.history.state, '', url.toString());
+        }
     }, [searchQuery]);
 
     // Auto-scroll to search results so user doesn't have to scroll past the hero
@@ -397,7 +397,6 @@ const AnimeHomepage = () => {
 
     // ── Deep-link: /anime/:id/:slug?  → open modal, close → redirect to / ──
     const { id: paramId } = useParams();
-    const location = useLocation();
     const deepLinkId = useMemo(() => {
         if (paramId) return paramId;
         const qp = new URLSearchParams(location.search);
@@ -408,12 +407,12 @@ const AnimeHomepage = () => {
         if (!deepLinkId) return;
         const currentId = selectedAnime?.id ? String(selectedAnime.id) : null;
         if (currentId === String(deepLinkId)) return;
-        let cancelled = false;
+        const controller = new AbortController();
         const fetchDeepLink = async () => {
             try {
-                const res = await axios.get(`${API}/api/anime/anime/${deepLinkId}`, { timeout: 6000 });
+                const res = await axios.get(`${API}/api/anime/anime/${deepLinkId}`, { timeout: 6000, signal: controller.signal });
                 const data = res.data?.data;
-                if (!cancelled && data?.id) {
+                if (!controller.signal.aborted && data?.id) {
                     const normalized = normalizeGridAnime(data);
                     if (normalized) {
                         startTransition(() => {
@@ -423,11 +422,11 @@ const AnimeHomepage = () => {
                     }
                 }
             } catch (e) {
-                console.error("Deep-link anime fetch failed", e?.message);
+                if (!controller.signal.aborted) console.error("Deep-link anime fetch failed", e?.message);
             }
         };
         fetchDeepLink();
-        return () => { cancelled = true; };
+        return () => controller.abort();
     }, [deepLinkId, normalizeGridAnime, selectedAnime?.id]);
 
     // Modal Handlers
@@ -459,7 +458,7 @@ const AnimeHomepage = () => {
             <BottomNavBar />
             <div className="homepage">
                 <div className="main-content">
-                    <Header showSearch={isComputer} onSearchChange={setSearchQuery} />
+                    <Header showSearch={isComputer} searchValue={searchQuery} onSearchChange={setSearchQuery} />
 
                     <TrailerHero onOpenModal={openModal} isMobile={isMobile} />
 
@@ -474,8 +473,8 @@ const AnimeHomepage = () => {
                                 ) : searchResults.length === 0 ? (
                                     <div className="search-empty-state">
                                         <div className="search-empty-icon">🔍</div>
-                                        <h3>No results found</h3>
-                                        <p>Try a different title or check the spelling.</p>
+                                        <h3>{searchFailed ? "Search unavailable" : "No results found"}</h3>
+                                        <p>{searchFailed ? "Try again in a moment." : "Try a different title or check the spelling."}</p>
                                         <button className="view-more-btn" onClick={() => navigate('/advance')} style={{ marginTop: '12px' }}>
                                             Try Advanced Search <span className="arrow">&rsaquo;</span>
                                         </button>
@@ -537,16 +536,18 @@ const AnimeHomepage = () => {
                     <Footer />
                 </div>
 
-                <AnimatePresence>
-                    {isModalOpen && selectedAnime && (
-                        <Modal
-                            isOpen={isModalOpen}
-                            onClose={closeModal}
-                            anime={selectedAnime}
-                            onOpenAnime={handleOpenRelatedAnime}
-                        />
-                    )}
-                </AnimatePresence>
+                <Suspense fallback={null}>
+                    <AnimatePresence>
+                        {isModalOpen && selectedAnime && (
+                            <Modal
+                                isOpen={isModalOpen}
+                                onClose={closeModal}
+                                anime={selectedAnime}
+                                onOpenAnime={handleOpenRelatedAnime}
+                            />
+                        )}
+                    </AnimatePresence>
+                </Suspense>
             </div>
         </>
     );

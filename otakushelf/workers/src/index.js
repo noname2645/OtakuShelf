@@ -45,6 +45,18 @@ app.notFound((c) => c.json({ status: 'error', message: 'Route not found' }, 404)
 
 app.onError((err, c) => {
   console.error('Unhandled error:', err)
+
+  // Surface missing configuration as a 503 instead of an opaque 500, so a
+  // half-configured deployment (or a local dev .dev.vars) is obvious.
+  const message = err?.message || ''
+  const missing = message.match(/([A-Z_][A-Z0-9_]+) is (?:not configured|missing)/)
+  if (missing) {
+    return c.json({ status: 'error', message: `Server misconfigured: ${missing[1]} is not set`, code: 'MISSING_CONFIG' }, 503)
+  }
+  if (err?.name === 'PrismaClientInitializationError' || /Environment variable not found: DATABASE_URL/.test(message)) {
+    return c.json({ status: 'error', message: 'Server misconfigured: DATABASE_URL is not set', code: 'MISSING_CONFIG' }, 503)
+  }
+
   return c.json({ status: 'error', message: 'Internal server error' }, 500)
 })
 

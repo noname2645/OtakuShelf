@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, startTransition } from "react";
+import React, { useState, useEffect, useCallback, useRef, startTransition } from "react";
 import axios from "axios";
 import styles from "../Stylesheets/advancedsearch.module.css";
 import Modal from "./modal.jsx";
@@ -7,7 +7,6 @@ import BottomNavBar from "../components/bottom.jsx";
 import "../Stylesheets/home.css";
 import AnimeCardUI from "./AnimeCardUI.jsx";
 import Search from "../images/search.png";
-import { usePageLoader } from "./PageLoaderContext.jsx";
 import usePageMeta from "../hooks/usePageMeta.js";
 
 // Anime data flows through the backend (MAL-backed). The MAL Client ID lives
@@ -41,13 +40,36 @@ const ANIME_GENRES = [
 const ANIME_SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"];
 
 const FILTER_OPTIONS = {
-  type: ["TV", "MOVIE", "OVA", "ONA", "SPECIAL"],
+  type: ["TV", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"],
   status: ["FINISHED", "RELEASING", "TBA"]
 };
 
-// Enhanced query shape is handled by the backend MAL endpoint
+const PAGE_SIZE = 20;
+const DISCOVERY_SECTIONS = ["trending", "topMovies", "topAiring", "upcoming"];
+const DEFAULT_FILTERS = {
+  type: [],
+  status: [],
+  minimumScore: 0,
+  season: "",
+  seasonYear: "",
+  genres: [],
+};
+
+function discoverAnime(sections) {
+  const rankings = DISCOVERY_SECTIONS.map(key => sections?.[key] || []);
+  const items = new Map();
+  // Alternate rankings so movies and currently airing shows both appear near the top.
+  for (let index = 0; index < Math.max(...rankings.map(ranking => ranking.length)); index++) {
+    for (const ranking of rankings) {
+      const anime = ranking[index];
+      const id = anime?.idMal ?? anime?.id;
+      if (id != null && !items.has(String(id))) items.set(String(id), anime);
+    }
+  }
+  return [...items.values()];
+}
+
 function AdvancedSearch() {
-  const { finishLoading } = usePageLoader();
   usePageMeta(
     "Browse Anime Catalog — Advanced Search & Filters | AnimeRegistry",
     "Browse the AnimeRegistry catalog. Filter by genre, season, year, score, format and airing status to find your next favorite anime. Discover trending, top-rated and upcoming titles.",
@@ -55,34 +77,30 @@ function AdvancedSearch() {
   );
   const [searchText, setSearchText] = useState("");
   const [isSearchPopupOpen, setIsSearchPopupOpen] = useState(false);
-  // Simplified filter state
-  const [filterOptions, setFilterOptions] = useState({
-    type: [],
-    status: ["RELEASING", "FINISHED"],
-    minimumScore: 0,
-    season: "",
-    seasonYear: "",
-    genres: [],
+  const [filterOptions, setFilterOptions] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const type = params.get("type");
+    const status = params.get("status");
+    return {
+      ...DEFAULT_FILTERS,
+      type: FILTER_OPTIONS.type.includes(type) ? [type] : [],
+      status: FILTER_OPTIONS.status.includes(status) ? [status] : [],
+    };
   });
 
   const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [isSearching, setIsSearching] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [currentOpenDropdown, setCurrentOpenDropdown] = useState(null);
   const [currentPageNumber, setCurrentPageNumber] = useState(1);
-  const [hasMorePages, setHasMorePages] = useState(true);
-
-  const [hasFetchedOnce, setHasFetchedOnce] = useState(false);
-
-  useEffect(() => {
-    if (!isSearching && hasFetchedOnce) {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          finishLoading();
-        });
-      });
-    }
-  }, [isSearching, hasFetchedOnce, finishLoading]);
+  const [hasMorePages, setHasMorePages] = useState(false);
+  const [requestFailed, setRequestFailed] = useState(false);
+  const activeRequest = useRef(null);
+  const discoveryItems = useRef([]);
+  const showDiscovery = !searchText.trim() &&
+    !filterOptions.type.length && !filterOptions.status.length &&
+    !filterOptions.genres.length && !filterOptions.season &&
+    !filterOptions.seasonYear && !(filterOptions.minimumScore > 0);
 
   // Modal state
   const [isModalVisible, setIsModalVisible] = useState(false);
@@ -241,159 +259,94 @@ function AdvancedSearch() {
     };
   }, []);
 
-  // Fixed search function using the backend MAL endpoint
-  const searchForAnime = useCallback(async (pageNumber = 1, isNewSearch = false, searchQuery = "") => {
-    // console.log("=== SEARCH START ===");
-    // console.log("Page:", pageNumber, "New search:", isNewSearch);
+  const searchForAnime = useCallback(async (pageNumber, isNewSearch) => {
+    if (!isNewSearch && activeRequest.current) return;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const requestOptions = { signal: controller.signal, timeout: 10000 };
 
-    if (isNewSearch) {
-      setIsSearching(true);
-    } else {
-      setIsLoadingMore(true);
-    }
+    setRequestFailed(false);
+    setIsSearching(isNewSearch);
+    setIsLoadingMore(!isNewSearch);
 
     try {
-      // Build payload
-      const payload = {
-        page: pageNumber,
-        perPage: 20
-      };
-
-      // Add search if present
-      if (searchQuery && searchQuery.trim().length > 0) {
-        payload.search = searchQuery.trim();
-      }
-
-      // Add filters only if they have values
-      if (filterOptions.type && filterOptions.type.length > 0) {
-        payload.format_in = filterOptions.type;
-      }
-
-      if (filterOptions.status && filterOptions.status.length > 0) {
-        payload.status_in = filterOptions.status;
-      }
-
-      // Handle minimum score
-      if (filterOptions.minimumScore > 0) {
-        payload.averageScore_greater = Math.floor(filterOptions.minimumScore * 10);
-      }
-
-      // Handle season
-      if (filterOptions.season) {
-        payload.season = filterOptions.season;
-      }
-
-      // Handle year
-      if (filterOptions.seasonYear && filterOptions.seasonYear.trim() !== "") {
-        const year = parseInt(filterOptions.seasonYear);
-        if (!isNaN(year) && year > 1900) {
-          payload.seasonYear = year;
+      let items;
+      let hasNextPage;
+      if (showDiscovery) {
+        if (isNewSearch) {
+          const response = await axios.get(`${API}/api/anime/anime-sections`, requestOptions);
+          if (controller.signal.aborted) return;
+          discoveryItems.current = discoverAnime(response.data?.data);
         }
-      }
-
-      // Handle genres
-      if (filterOptions.genres && filterOptions.genres.length > 0) {
-        payload.genre_in = filterOptions.genres;
-      }
-
-      // Remove undefined fields
-      Object.keys(payload).forEach(key => {
-        if (payload[key] === undefined ||
-          payload[key] === null ||
-          (Array.isArray(payload[key]) && payload[key].length === 0)) {
-          delete payload[key];
-        }
-      });
-
-      // Use the backend (MAL-backed) endpoint
-      const response = await axios.post(`${API}/api/anime/advanced-search`, payload);
-
-      const responseData = response.data?.data;
-      if (!responseData?.items) {
-        throw new Error("Invalid API response structure");
-      }
-
-      const cleanedAnimeList = responseData.items.map(cleanUpAnimeData);
-
-      setHasMorePages(!!responseData.pageInfo?.hasNextPage);
-
-      if (isNewSearch) {
-        setSearchResults(cleanedAnimeList);
-        setCurrentPageNumber(1);
+        const offset = (pageNumber - 1) * PAGE_SIZE;
+        items = discoveryItems.current.slice(offset, offset + PAGE_SIZE);
+        hasNextPage = discoveryItems.current.length > offset + PAGE_SIZE;
       } else {
-        setSearchResults(prev => {
-          const existingIds = new Set(prev.map(anime => anime.id));
-          const newAnime = cleanedAnimeList.filter(anime => !existingIds.has(anime.id));
-          return [...prev, ...newAnime];
-        });
-        setCurrentPageNumber(pageNumber);
+        const payload = { page: pageNumber, perPage: PAGE_SIZE };
+        const query = searchText.trim();
+        if (query) payload.search = query;
+        if (filterOptions.type.length) payload.format_in = filterOptions.type;
+        if (filterOptions.status.length) payload.status_in = filterOptions.status;
+        if (filterOptions.genres.length) payload.genre_in = filterOptions.genres;
+        if (filterOptions.minimumScore > 0) payload.averageScore_greater = Math.floor(filterOptions.minimumScore * 10);
+        if (filterOptions.season) payload.season = filterOptions.season;
+        const year = parseInt(filterOptions.seasonYear, 10);
+        if (year > 1900) payload.seasonYear = year;
+
+        const response = await axios.post(`${API}/api/anime/advanced-search`, payload, requestOptions);
+        const data = response.data?.data;
+        if (!Array.isArray(data?.items)) throw new Error("Invalid search response");
+        items = data.items;
+        hasNextPage = !!data.pageInfo?.hasNextPage;
       }
 
+      if (controller.signal.aborted) return;
+      const results = items.filter(Boolean).map(cleanUpAnimeData);
+      setSearchResults(previous => {
+        if (isNewSearch) return results;
+        const seen = new Set(previous.map(anime => anime.id));
+        return [...previous, ...results.filter(anime => !seen.has(anime.id))];
+      });
+      setCurrentPageNumber(pageNumber);
+      setHasMorePages(hasNextPage);
     } catch (error) {
-      console.error("=== SEARCH ERROR ===");
-      console.error("Error message:", error.message);
-
-      if (isNewSearch) {
-        setSearchResults([]);
+      if (!controller.signal.aborted) {
+        if (isNewSearch) setSearchResults([]);
+        setRequestFailed(true);
+        console.error("Anime catalogue request failed", error);
       }
     } finally {
-      setIsSearching(false);
-      setIsLoadingMore(false);
-      setCurrentOpenDropdown(null);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setIsSearching(false);
+        setIsLoadingMore(false);
+      }
     }
-  }, [filterOptions, cleanUpAnimeData]);
-
-  // Debounced search effect
-  const hasActiveFilters = useMemo(() => {
-    return filterOptions.genres.length > 0 ||
-      filterOptions.type.length > 0 ||
-      filterOptions.season ||
-      filterOptions.minimumScore > 0;
-  }, [filterOptions]);
-
-  // Add this useEffect to trigger staggered animations
-  useEffect(() => {
-    if (searchResults.length > 0) {
-      const timer = setTimeout(() => {
-        const cards = document.querySelectorAll(`.${styles.animeCard}`);
-        cards.forEach((card, index) => {
-          setTimeout(() => {
-            card.classList.add(styles.animateIn);
-          }, index * 50); // 50ms delay between each card
-        });
-      }, 100);
-
-      return () => clearTimeout(timer);
-    }
-  }, [searchResults, styles.animeCard]);
+  }, [showDiscovery, searchText, filterOptions, cleanUpAnimeData]);
 
   useEffect(() => {
-    // Allow first fetch on mount
-    if (!hasFetchedOnce) {
-      setHasFetchedOnce(true);
-      searchForAnime(1, true);
-      return;
-    }
-
-    // After first fetch, require intent
-    if (!searchText && !hasActiveFilters) return;
-
-    const t = setTimeout(() => {
-      searchForAnime(1, true, searchText.trim() || undefined);
-    }, 300);
-
-    return () => clearTimeout(t);
-  }, [searchText, hasActiveFilters, hasFetchedOnce, searchForAnime]);
+    setIsSearching(true);
+    setIsLoadingMore(false);
+    setHasMorePages(false);
+    const timer = setTimeout(() => searchForAnime(1, true), showDiscovery ? 0 : 300);
+    return () => {
+      clearTimeout(timer);
+      const pending = activeRequest.current;
+      activeRequest.current = null;
+      pending?.abort();
+    };
+  }, [searchForAnime, showDiscovery]);
 
   // Optimized infinite scroll
   const handleScrollToBottom = useCallback(() => {
-    if (isSearching || isLoadingMore || !hasMorePages || searchResults.length === 0) return;
+    if (isSearching || isLoadingMore || requestFailed || !hasMorePages || searchResults.length === 0) return;
 
     const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
     if (scrollTop + clientHeight >= scrollHeight - 200) {
-      searchForAnime(currentPageNumber + 1, false, searchText.trim());
+      searchForAnime(currentPageNumber + 1, false);
     }
-  }, [isSearching, isLoadingMore, hasMorePages, currentPageNumber, searchText, searchResults.length, searchForAnime]);
+  }, [isSearching, isLoadingMore, hasMorePages, currentPageNumber, requestFailed, searchResults.length, searchForAnime]);
 
   useEffect(() => {
     window.addEventListener('scroll', handleScrollToBottom, { passive: true });
@@ -415,20 +368,8 @@ function AdvancedSearch() {
 
   // Reset filters
   const clearAllFilters = useCallback(() => {
-    setFilterOptions({
-      type: [],
-      status: ["FINISHED", "RELEASING"],
-      minimumScore: 0,
-      season: "",
-      seasonYear: "",
-      genres: [],
-    });
-    setSearchResults([]);
-    setCurrentPageNumber(1);
-    setHasMorePages(true);
-
+    setFilterOptions(DEFAULT_FILTERS);
     setSearchText("");
-    setHasFetchedOnce(false);
   }, []);
 
   // Memoized filter count
@@ -460,7 +401,8 @@ function AdvancedSearch() {
       <Header
         showSearch={true}
         hideSearchOnMobile={true}
-        onSearchChange={(value) => setSearchText(value)}
+        searchValue={searchText}
+        onSearchChange={setSearchText}
       />
 
       {isSearchPopupOpen && (
@@ -640,7 +582,7 @@ function AdvancedSearch() {
         </div>
 
         <div className={styles.resultsSection}>
-          {isSearching && <div className={styles.loader}></div>}
+          {isSearching && <div className={styles.loader} role="status" aria-label="Loading anime" />}
 
 
 
@@ -671,9 +613,18 @@ function AdvancedSearch() {
             </div>
           )}
 
-          {!isSearching && searchResults.length === 0 && (
+          {!isSearching && requestFailed && (
+            <div className={styles.noResults} role="status">
+              <p>Couldn?t load anime. Please try again.</p>
+              <button type="button" onClick={() => searchForAnime(searchResults.length ? currentPageNumber + 1 : 1, !searchResults.length)}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {!isSearching && !requestFailed && searchResults.length === 0 && (
             <div className={styles.noResults}>
-              <p>No results found. Try adjusting your filters or search terms.</p>
+              <p>{showDiscovery ? "No trending titles are available right now." : "No results found. Try adjusting your filters or search terms."}</p>
             </div>
           )}
         </div>

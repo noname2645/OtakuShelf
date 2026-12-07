@@ -83,7 +83,7 @@ router.post('/:userId', authenticateToken, authorizeUser, async (c) => {
     { $push: { [category]: entry } }
   )
 
-  setImmediate(() => evaluateBadges(userId, c.env).catch(() => {}))
+  try { c.executionCtx?.waitUntil(evaluateBadges(userId, c.env).catch(() => {})) } catch {}
 
   return success(c, 'Anime added to list', entry, 201)
 })
@@ -136,14 +136,16 @@ router.put('/:userId/:animeId', authenticateToken, authorizeUser, async (c) => {
 
   if (!found) return error(c, 'Anime not found in list', 404)
 
-  setImmediate(async () => {
-    try {
-      const result = await evaluateBadges(userId, c.env)
-      if (result.newBadges?.length > 0) {
-        await broadcastBadges(c.env, userId, result.newBadges)
-      }
-    } catch {}
-  })
+  try {
+    c.executionCtx?.waitUntil((async () => {
+      try {
+        const result = await evaluateBadges(userId, c.env)
+        if (result.newBadges?.length > 0) {
+          await broadcastBadges(c.env, userId, result.newBadges)
+        }
+      } catch {}
+    })())
+  } catch {}
 
   return success(c, 'Anime updated')
 })
@@ -158,6 +160,7 @@ router.delete('/:userId/:animeId', authenticateToken, authorizeUser, async (c) =
   if (!list) return error(c, 'List not found', 404)
 
   const categories = ['watching', 'completed', 'planned', 'dropped', 'favorites']
+  let removed = false
   for (const cat of categories) {
     const arr = list[cat]
     if (!Array.isArray(arr)) continue
@@ -165,19 +168,25 @@ router.delete('/:userId/:animeId', authenticateToken, authorizeUser, async (c) =
     if (idx >= 0) {
       arr.splice(idx, 1)
       await db.updateById('animerists', list._id, { $set: { [cat]: arr } }, list)
-  setImmediate(async () => {
-    try {
-      const result = await evaluateBadges(userId, c.env)
-      if (result.newBadges?.length > 0) {
-        await broadcastBadges(c.env, userId, result.newBadges)
-      }
-    } catch {}
-  })
-      return success(c, 'Anime removed from list')
+      removed = true
+      break
     }
   }
 
-  return error(c, 'Anime not found in list', 404)
+  if (!removed) return error(c, 'Anime not found in list', 404)
+
+  try {
+    c.executionCtx?.waitUntil((async () => {
+      try {
+        const result = await evaluateBadges(userId, c.env)
+        if (result.newBadges?.length > 0) {
+          await broadcastBadges(c.env, userId, result.newBadges)
+        }
+      } catch {}
+    })())
+  } catch {}
+
+  return success(c, 'Anime removed from list')
 })
 
 // ── POST /api/list/favorite/:userId ──────────────────────────────────────────
@@ -381,7 +390,7 @@ router.post('/import/mal', authenticateToken, async (c) => {
     const env = c.env
     const ctx = c.executionCtx
 
-    ctx.waitUntil((async () => {
+    const p = (async () => {
       try {
         let list = await lists.findByUserId(userId)
         if (!list) {
@@ -560,7 +569,8 @@ router.post('/import/mal', authenticateToken, async (c) => {
         console.error('Background MAL import error:', bgError)
         await sendProgress(env, userId, 0, 0, `Import failed: ${bgError.message}`, { error: true })
       }
-    })())
+    })()
+    if (ctx?.waitUntil) ctx.waitUntil(p)
 
     return c.json({
       status: 'accepted',

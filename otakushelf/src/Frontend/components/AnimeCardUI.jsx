@@ -209,7 +209,7 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
         ? romajiTitle.toUpperCase().split("").join(" ")
         : "";
 
-    const imageSrc = (shouldUseLowRes ? (anime.coverImage?.medium || anime.coverImage?.large) : (anime.coverImage?.extraLarge || anime.coverImage?.large)) || anime.bannerImage || '/placeholder-anime.jpg';
+    const imageSrc = (shouldUseLowRes ? (anime.coverImage?.medium || anime.coverImage?.large) : (anime.coverImage?.extraLarge || anime.coverImage?.large)) || anime.bannerImage;
 
     // Parse Score (only render the badge when a real score exists)
     const hasScore = (anime.averageScore && anime.averageScore > 0) || (anime.score && anime.score > 0);
@@ -266,12 +266,16 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
 
             {/* Poster image background */}
             <div className="premium-card-poster">
-                <img
-                    src={imageSrc}
-                    alt={displayTitle}
-                    loading="lazy"
-                    decoding="async"
-                />
+                {imageSrc && (
+                    <img
+                        key={imageSrc}
+                        src={imageSrc}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onError={event => { event.currentTarget.hidden = true; }}
+                    />
+                )}
                 <div className="premium-poster-fade" />
             </div>
 
@@ -284,7 +288,9 @@ const AnimeCardUI = React.memo(({ anime, onClick, index = 0, isDragging = false,
                 </div>
 
                 {/* Big bold title */}
-                <h2 className="premium-main-title">{displayTitle}</h2>
+                <h2 className="premium-main-title">
+                    {onClick ? <button type="button">{displayTitle}</button> : displayTitle}
+                </h2>
 
 
 

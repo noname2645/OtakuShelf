@@ -6,7 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "EMAIL_FROM": "animeregistryofficial@gmail.com",
-    "FRONTEND_URL": "https://animeregistry.com"
+    "FRONTEND_URL": "https://animeregistry.com",
+    "ENVIRONMENT": "production"
+  },
+  "dev": {
+    "port": 8787
   },
   "kv_namespaces": [
     {

@@ -8,7 +8,7 @@
   font-family: 'Bricolage Grotesque', sans-serif;
   font-weight: 650;
   font-style: normal;
-  background: #030712;
+  background: var(--page-background);
   min-height: 100vh;
   -webkit-text-size-adjust: 100%;
   -moz-text-size-adjust: 100%;
@@ -1228,7 +1228,7 @@
 /* Dark mode support */
 @media (prefers-color-scheme: dark) {
   .homepage {
-    background: #0a1124;
+    background: var(--page-background);
   }
 
   .anime-card2 {
@@ -1504,6 +1504,22 @@
 .format-dot {
   font-size: 5px;
   vertical-align: middle;
+}
+
+.premium-card-poster img[hidden] {
+  display: none;
+}
+
+.premium-main-title button {
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  text-align: inherit;
+}
+
+.premium-main-title button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
 .premium-main-title {

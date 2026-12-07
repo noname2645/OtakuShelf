@@ -29,26 +29,17 @@ const StudioPage = lazy(() => import("../Frontend/components/StudioPages.jsx").t
 const SeasonsHub = lazy(() => import("../Frontend/components/SeasonPages.jsx").then(m => ({ default: m.SeasonsHub })));
 const SeasonPage = lazy(() => import("../Frontend/components/SeasonPages.jsx").then(m => ({ default: m.SeasonPage })));
 
-import PrivacyPolicy from "../Frontend/components/PrivacyPage.jsx";
-import About from "../Frontend/components/About.jsx";
-import Terms from "../Frontend/components/Terms.jsx";
-import Contact from "../Frontend/components/Contact.jsx";
-import CookiePolicy from "../Frontend/components/CookiePage.jsx";
-
-
-const API = import.meta.env.VITE_API_BASE_URL;
-
-// Fire-and-forget: wake up the Render server immediately on page load
-const wakePing = () => {
-  fetch(`${API}/api/ping`, { method: 'GET' }).catch(() => { });
-};
-wakePing();
+const PrivacyPolicy = lazy(() => import("../Frontend/components/PrivacyPage.jsx"));
+const About = lazy(() => import("../Frontend/components/About.jsx"));
+const Terms = lazy(() => import("../Frontend/components/Terms.jsx"));
+const Contact = lazy(() => import("../Frontend/components/Contact.jsx"));
+const CookiePolicy = lazy(() => import("../Frontend/components/CookiePage.jsx"));
 
 
 const RouteFallback = () => (
   <div style={{
     position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-    background: '#030712'
+    background: 'var(--page-background)'
   }}>
     <div style={{
       width: 36, height: 36, borderRadius: '50%',

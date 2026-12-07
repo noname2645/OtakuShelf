@@ -5,7 +5,7 @@
 /* ── Base ──────────────────────────────────────────────────────── */
 .profile-page {
   min-height: 100vh;
-  background: #0b0e1a;
+  background: var(--page-background);
   color: white;
   font-family: 'Outfit', 'Segoe UI', sans-serif;
   overflow-x: clip;
@@ -487,7 +487,7 @@
 ══════════════════════════════════════════════════════════════════ */
 .ach-section {
   padding: 60px 6%;
-  background: #0b0e1a;
+  background: var(--page-background);
 }
 .ach-inner {
   max-width: 1280px;
@@ -872,7 +872,7 @@
 ══════════════════════════════════════════════════════════════════ */
 .fav-section {
   padding: 60px 6%;
-  background: #0b0e1a;
+  background: var(--page-background);
   border-top: 1px solid rgba(255,255,255,0.04);
 }
 .fav-inner {
@@ -1077,7 +1077,7 @@
 ══════════════════════════════════════════════════════════════════ */
 .heatmap-section {
   padding: 60px 6% 80px;
-  background: #0b0e1a;
+  background: var(--page-background);
   border-top: 1px solid rgba(255,255,255,0.04);
 }
 .heatmap-inner {

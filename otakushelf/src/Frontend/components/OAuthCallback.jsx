@@ -15,7 +15,7 @@ const OAuthCallback = () => {
       alignItems: 'center',
       justifyContent: 'center',
       gap: '16px',
-      background: '#030712',
+      background: 'var(--page-background)',
       color: '#fff',
       fontFamily: "'Outfit', sans-serif",
     }}

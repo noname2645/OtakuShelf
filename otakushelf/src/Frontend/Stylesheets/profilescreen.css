@@ -1,6 +1,6 @@
 /* ─── Profile Screen — Dark Theme ──────────────────────────────────── */
 :root {
-  --ps-bg: #0a0f1e;
+  --ps-bg: var(--page-background);
   --ps-surface: #161b2e;
   --ps-card: rgba(255,255,255,0.04);
   --ps-card-hover: rgba(255,255,255,0.07);
@@ -21,7 +21,7 @@
 
 .ps-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, var(--ps-bg) 0%, var(--ps-surface) 100%);
+  background: var(--ps-bg);
   padding-bottom: 80px;
 }
 

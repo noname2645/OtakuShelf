@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import '../Stylesheets/PageLoader.css';
 
 const PageLoader = ({
@@ -7,61 +7,44 @@ const PageLoader = ({
     minDisplay = 800,
     maxDisplay = 8000,
 }) => {
-    const [phase, setPhase] = useState('enter'); // enter → reveal → exit
-    useEffect(() => {
-        console.log('PL_MOUNT');
-        return () => console.log('PL_UNMOUNT');
-    }, []);
+    const [isExiting, setIsExiting] = useState(false);
+    const [reduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const mountedAt = useRef(performance.now());
+    const hasFinished = useRef(false);
 
-    // Keep onFinish callback reference updated without restarting the timeline
-    const onFinishRef = useRef(onFinish);
-    useEffect(() => {
-        onFinishRef.current = onFinish;
+    const finish = useCallback(() => {
+        if (hasFinished.current) return;
+        hasFinished.current = true;
+        onFinish?.();
     }, [onFinish]);
 
-    const mountedAtRef = useRef(Date.now());
-    const finishedRef = useRef(false);
+    useEffect(() => {
+        const minimum = reduceMotion ? 0 : minDisplay;
+        const deadline = isLoading ? maxDisplay : Math.min(minimum, maxDisplay);
+        const delay = Math.max(0, deadline - (performance.now() - mountedAt.current));
+        const timer = setTimeout(() => setIsExiting(true), delay);
+        return () => clearTimeout(timer);
+    }, [isLoading, maxDisplay, minDisplay, reduceMotion]);
 
-    const finish = () => {
-        if (finishedRef.current) return;
-        finishedRef.current = true;
-        onFinishRef.current?.();
+    useEffect(() => {
+        if (!isExiting) return;
+        // Backstop for animation events suppressed by the browser.
+        const timer = setTimeout(finish, reduceMotion ? 50 : 650);
+        return () => clearTimeout(timer);
+    }, [finish, isExiting, reduceMotion]);
+
+    const handleAnimationEnd = (event) => {
+        if (event.target === event.currentTarget && event.animationName === 'loader-fadeout') {
+            finish();
+        }
     };
 
-    // Functional timeline driven by the page's loading state:
-    // 0ms:    enter (panels slide in, takes 500ms)
-    // 500ms:  reveal (panels split apart, takes 500ms)
-    // When content is ready (isLoading = false) AND the minimum display
-    // time has elapsed: exit (fade out, takes 500ms) then onFinish.
-    // A maxDisplay safety net guarantees the page is never blocked.
-    useEffect(() => {
-        const revealT = setTimeout(() => setPhase('reveal'), 500);
-
-        const doExit = () => {
-            if (finishedRef.current) return;
-            setPhase('exit');
-            setTimeout(finish, 500);
-        };
-
-        let readyT = null;
-        let maxT = null;
-
-        if (!isLoading) {
-            const remaining = Math.max(0, minDisplay - (Date.now() - mountedAtRef.current));
-            readyT = setTimeout(doExit, remaining);
-        }
-
-        maxT = setTimeout(doExit, maxDisplay);
-
-        return () => {
-            clearTimeout(revealT);
-            clearTimeout(readyT);
-            clearTimeout(maxT);
-        };
-    }, [isLoading, minDisplay, maxDisplay]);
-
     return (
-        <div className={`page-loader phase-${phase}`} aria-hidden="true">
+        <div
+            className={`page-loader ${isExiting ? 'phase-exit' : 'phase-enter'}`}
+            aria-hidden="true"
+            onAnimationEnd={handleAnimationEnd}
+        >
             {/* Left curtain panel */}
             <div className="curtain curtain-left">
                 <div className="curtain-texture" />
@@ -74,8 +57,8 @@ const PageLoader = ({
 
             {/* Center logo (Without Kanji) */}
             <div className="loader-center">
-                <img src="/animeregistrylogo.png" alt="" className="loader-logo-icon" />
-                <img src="/animeregistryname.png" alt="AnimeRegistry" className="loader-logo-name" />
+                <img src="/animeregistrylogo.png" alt="" width={490} height={565} fetchPriority="high" className="loader-logo-icon" />
+                <img src="/animeregistryname.png" alt="" width={1255} height={112} fetchPriority="high" className="loader-logo-name" />
             </div>
         </div>
     );

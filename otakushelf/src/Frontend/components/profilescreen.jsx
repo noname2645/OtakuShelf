@@ -80,7 +80,7 @@ const normalizeTitle = (anime) => {
 };
 
 const extractImage = (anime) => {
-  return anime?.coverImage?.extraLarge || anime?.coverImage?.large || anime?.image || "/placeholder-anime.jpg";
+  return anime?.coverImage?.extraLarge || anime?.coverImage?.large || anime?.image || "/icon-192.png";
 };
 
 const toAnimeShape = (entry) => {
